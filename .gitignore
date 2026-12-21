@@ -25,3 +25,7 @@ dist-ssr
 
 # Vite cache
 .vite/
+
+# Private local photos (never upload to GitHub)
+图/
+public/local-photos/

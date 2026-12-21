@@ -12,7 +12,7 @@ import Fireworks from './Fireworks';
 import WishStars from './WishStars';
 import ZodiacSnake from './ZodiacSnake';
 import PartyDecor from './PartyDecor';
-import { AppMode, AudioData, HandData, SceneConfig } from '../types';
+import { AppMode, AudioData, HandData, SceneConfig, GalleryPhoto } from '../types';
 import { COLOR_PALETTE } from '../constants';
 import { WishItem } from '../lib/shareConfig';
 import { getHaloGlowTexture } from '../lib/starTextures';
@@ -23,7 +23,7 @@ interface Props {
   audioData: AudioData;
   handData: HandData;
   config: SceneConfig;
-  images: string[];
+  images: GalleryPhoto[];
   age?: number;
   candlesLit: boolean;
   blowStrength: number;

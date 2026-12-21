@@ -75,6 +75,7 @@ interface LetterModalProps {
   gift: BirthdayGiftConfig;
   onClose: () => void;
   onProceedToWish?: () => void;
+  onOpened?: () => void;
 }
 
 const SEAL_SPARKS = Array.from({ length: 12 }, (_, i) => {
@@ -91,19 +92,32 @@ const SEAL_SPARKS = Array.from({ length: 12 }, (_, i) => {
 export const LetterCardModal: React.FC<LetterModalProps> = ({
   gift,
   onClose,
+  onOpened,
 }) => {
   const [stage, setStage] = useState<'sealed' | 'opening' | 'opened'>('sealed');
+  const openedAtRef = React.useRef<number>(0);
 
   useEffect(() => {
     if (stage !== 'opening') return;
-    const timer = window.setTimeout(() => setStage('opened'), 1180);
+    const timer = window.setTimeout(() => {
+      openedAtRef.current = Date.now();
+      setStage('opened');
+    }, 1180);
     return () => window.clearTimeout(timer);
   }, [stage]);
 
   const handleUnseal = () => {
     if (stage !== 'sealed') return;
     playWishChime();
+    onOpened?.();
     setStage('opening');
+  };
+
+  // 未启封或正在翻盖抽信纸时，点击外部空白处不会误关闭信封；拆封后也防 450ms 连点误关
+  const handleBackdropClick = () => {
+    if (stage !== 'opened') return;
+    if (Date.now() - openedAtRef.current < 450) return;
+    onClose();
   };
 
   const isOpening = stage === 'opening';
@@ -112,7 +126,7 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-auto animate-in fade-in"
       style={{ background: 'rgba(8, 4, 16, 0.76)', backdropFilter: 'blur(9px)' }}
-      onClick={onClose}
+      onClick={handleBackdropClick}
     >
       <style>{`
         @keyframes seal-spark-burst {

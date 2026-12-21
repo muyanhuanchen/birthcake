@@ -50,6 +50,12 @@ export interface PhotoData {
   rotation: [number, number, number];
 }
 
+export interface GalleryPhoto {
+  id: string;
+  url: string;
+  caption?: string;
+}
+
 export interface AudioData {
   averageFrequency: number; // 0-255
   frequencyData: Uint8Array;

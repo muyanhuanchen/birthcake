@@ -1,5 +1,5 @@
 import React, { useState, Suspense, useEffect, useMemo, useRef, useCallback } from 'react';
-import { AppMode, Gesture, HandData, AudioData, SceneConfig } from './types';
+import { AppMode, Gesture, HandData, AudioData, SceneConfig, GalleryPhoto } from './types';
 import Experience from './components/Experience';
 import UIOverlay from './components/UIOverlay';
 import HandController from './components/HandController';
@@ -13,7 +13,7 @@ import {
   ShareGiftModal,
 } from './components/BirthdayModals';
 import { PARTICLE_COUNT, COLOR_PALETTE } from './constants';
-import { saveImage, deleteImage, loadImages } from './lib/imageStore';
+import { saveImage, deleteImage, loadImages, updateImageCaption } from './lib/imageStore';
 import {
   BirthdayGiftConfig,
   WishItem,
@@ -25,9 +25,11 @@ import {
 } from './lib/shareConfig';
 import { MicBlowDetector } from './lib/micBlowDetector';
 import { playWishChime } from './lib/soundEffects';
+import { parseVaultKeyFromUrl, loadEncryptedVaultPhotos } from './lib/photoVault';
 
 const DEFAULT_AUDIO_NAME = '八音盒 · 祝你生日快乐';
 const REMOVED_DEFAULTS_KEY = 'bc_removed_defaults';
+const LOCAL_CAPTIONS_KEY = 'bc_local_photo_captions';
 
 /** 轻量模式：?lite=1 时降低粒子与后处理开销，适配低性能设备 */
 const LITE_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('lite');
@@ -49,6 +51,10 @@ const App: React.FC = () => {
   const [isRecipientView, setIsRecipientView] = useState<boolean>(
     () => Boolean(parseGiftFromUrl())
   );
+  // 加密相册密钥（来自 URL hash 中的 &k=...）
+  const [vaultKey, setVaultKey] = useState<string | null>(
+    () => parseVaultKeyFromUrl()
+  );
 
   // 星空心愿列表
   const [wishes, setWishes] = useState<WishItem[]>(() => loadWishes());
@@ -58,6 +64,7 @@ const App: React.FC = () => {
   const [showWishModal, setShowWishModal] = useState(false);
   const [showLetterModal, setShowLetterModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [hasOpenedLetter, setHasOpenedLetter] = useState(false);
 
   // 麦克风真实吹气状态
   const [micActive, setMicActive] = useState(false);
@@ -68,6 +75,7 @@ const App: React.FC = () => {
   const micDetectorRef = useRef<MicBlowDetector | null>(null);
   const wishTimerRef = useRef<number | null>(null);
   const postBlowModalTimerRef = useRef<number | null>(null);
+  const lastExtinguishAtRef = useRef<number>(0);
   const lastGestureWishRef = useRef<number>(0);
   const giftConfigRef = useRef(giftConfig);
   useEffect(() => { giftConfigRef.current = giftConfig; }, [giftConfig]);
@@ -78,6 +86,7 @@ const App: React.FC = () => {
       const parsed = parseGiftFromUrl();
       setIsRecipientView(Boolean(parsed));
       if (parsed) setGiftConfig(parsed);
+      setVaultKey(parseVaultKeyFromUrl());
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -100,6 +109,7 @@ const App: React.FC = () => {
   // 吹灭蜡烛核心仪式：熄灭火焰 → 触发星光烟雾与3D烟花 → 延迟弹出星光贺卡或许愿卡
   const extinguishCandles = useCallback(() => {
     stopMicBlow();
+    lastExtinguishAtRef.current = Date.now();
     setCandlesLit(false);
     setWishTrigger((t) => t + 1);
     setFireworkTrigger((t) => t + 1);
@@ -120,6 +130,8 @@ const App: React.FC = () => {
   }, [stopMicBlow]);
 
   const relightCandles = useCallback(() => {
+    // 防止吹灭瞬间手快连点立刻重燃而取消生日信笺弹出
+    if (Date.now() - lastExtinguishAtRef.current < 900) return;
     if (wishTimerRef.current) window.clearTimeout(wishTimerRef.current);
     if (postBlowModalTimerRef.current) window.clearTimeout(postBlowModalTimerRef.current);
     setWishBannerVisible(false);
@@ -211,8 +223,13 @@ const App: React.FC = () => {
     setSelectedWish(null);
   }, []);
 
-  // 用户上传的照片（持久化到 IndexedDB）
-  const [userImages, setUserImages] = useState<{ id: string; url: string }[]>([]);
+  // 用户上传的照片与拍立得配文（持久化到 IndexedDB）+ 本地 `图/` 文件夹自动读取的私密照片
+  const [userImages, setUserImages] = useState<GalleryPhoto[]>([]);
+  const [localPhotos, setLocalPhotos] = useState<GalleryPhoto[]>([]);
+  const [localCaptions, setLocalCaptions] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem(LOCAL_CAPTIONS_KEY) || '{}'); }
+    catch { return {}; }
+  });
   const [removedDefaults, setRemovedDefaults] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(REMOVED_DEFAULTS_KEY) || '[]'); }
     catch { return []; }
@@ -223,14 +240,61 @@ const App: React.FC = () => {
     loadImages()
       .then(imgs => {
         if (!alive || imgs.length === 0) return;
-        setUserImages(imgs.map(i => ({ id: i.id, url: URL.createObjectURL(i.blob) })));
+        setUserImages(
+          imgs.map(i => ({
+            id: i.id,
+            url: URL.createObjectURL(i.blob),
+            caption: i.caption || '',
+          }))
+        );
       })
       .catch(() => {});
+
     return () => { alive = false; };
   }, []);
 
-  // 仅展示用户真实上传的照片（无上传时夜空由星光流星弹幕温柔陪伴，不显示占位方块）
-  const galleryImages = useMemo(() => userImages.map((u) => u.url), [userImages]);
+  // 加载预设相册：若链接带加密密钥 `&k=...` 则解密 `./vault/`，否则回退读取本地 `图/` 目录
+  useEffect(() => {
+    let alive = true;
+    const createdBlobUrls: string[] = [];
+
+    if (vaultKey) {
+      loadEncryptedVaultPhotos(vaultKey)
+        .then((items) => {
+          if (!alive) {
+            items.forEach((p) => URL.revokeObjectURL(p.url));
+            return;
+          }
+          items.forEach((p) => createdBlobUrls.push(p.url));
+          setLocalPhotos(items);
+        })
+        .catch(() => {});
+    } else {
+      fetch('./local-photos/manifest.json')
+        .then((res) => (res.ok ? res.json() : []))
+        .then((items: GalleryPhoto[]) => {
+          if (!alive || !Array.isArray(items)) return;
+          setLocalPhotos(items);
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      alive = false;
+      createdBlobUrls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [vaultKey]);
+
+  // 合并本地 `图/` 照片（未被手动隐藏的）与通过面板上传的照片
+  const galleryImages = useMemo<GalleryPhoto[]>(() => {
+    const visibleLocals = localPhotos
+      .filter((p) => !removedDefaults.includes(p.id))
+      .map((p) => ({
+        ...p,
+        caption: p.id in localCaptions ? localCaptions[p.id] : (p.caption || ''),
+      }));
+    return [...visibleLocals, ...userImages];
+  }, [localPhotos, removedDefaults, localCaptions, userImages]);
 
   const [handTrackingEnabled, setHandTrackingEnabled] = useState(false);
   const [showIntro, setShowIntro] = useState(true);
@@ -336,23 +400,38 @@ const App: React.FC = () => {
       const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
       const newItems = await Promise.all(files.map(async (f) => {
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        await saveImage({ id, name: f.name, blob: f }).catch(() => {});
-        return { id, url: URL.createObjectURL(f) };
+        await saveImage({ id, name: f.name, blob: f, caption: '' }).catch(() => {});
+        return { id, url: URL.createObjectURL(f), caption: '' };
       }));
       setUserImages(prev => [...prev, ...newItems]);
     }
     e.target.value = '';
   };
 
-  const handleRemoveImage = (url: string) => {
-    const item = userImages.find(u => u.url === url);
+  const handleUpdateImageCaption = useCallback((id: string, caption: string) => {
+    if (id.startsWith('local:')) {
+      setLocalCaptions((prev) => {
+        const next = { ...prev, [id]: caption };
+        try { localStorage.setItem(LOCAL_CAPTIONS_KEY, JSON.stringify(next)); } catch {}
+        return next;
+      });
+      return;
+    }
+    setUserImages((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, caption } : item))
+    );
+    updateImageCaption(id, caption).catch(() => {});
+  }, []);
+
+  const handleRemoveImage = (idOrUrl: string) => {
+    const item = userImages.find(u => u.id === idOrUrl || u.url === idOrUrl);
     if (item) {
       deleteImage(item.id).catch(() => {});
       URL.revokeObjectURL(item.url);
-      setUserImages(prev => prev.filter(u => u.url !== url));
+      setUserImages(prev => prev.filter(u => u.id !== item.id));
     } else {
       setRemovedDefaults(prev => {
-        const next = [...prev, url];
+        const next = [...prev, idOrUrl];
         try { localStorage.setItem(REMOVED_DEFAULTS_KEY, JSON.stringify(next)); } catch {}
         return next;
       });
@@ -395,6 +474,7 @@ const App: React.FC = () => {
         onImageUpload={handleImageUpload}
         galleryImages={galleryImages}
         onRemoveImage={handleRemoveImage}
+        onUpdateImageCaption={handleUpdateImageCaption}
         audioName={audioName}
         isCustomAudio={audioUrl !== BUILTIN_MUSICBOX_URL}
         onAudioUpload={handleAudioUpload}
@@ -420,6 +500,7 @@ const App: React.FC = () => {
         blowProgress={blowProgress}
         onToggleMic={handleToggleMic}
         wishCount={wishes.length}
+        hasOpenedLetter={hasOpenedLetter}
         onOpenWishModal={() => setShowWishModal(true)}
         onOpenLetterModal={() => setShowLetterModal(true)}
         onOpenShareModal={() => setShowShareModal(true)}
@@ -439,6 +520,7 @@ const App: React.FC = () => {
         <LetterCardModal
           gift={giftConfig}
           onClose={() => setShowLetterModal(false)}
+          onOpened={() => setHasOpenedLetter(true)}
           onProceedToWish={() => {
             setShowLetterModal(false);
             setShowWishModal(true);

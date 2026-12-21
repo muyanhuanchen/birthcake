@@ -20,7 +20,7 @@ import {
   MailOpen,
   Star,
 } from 'lucide-react';
-import { AppMode, Gesture, HandData, SceneConfig } from '../types';
+import { AppMode, Gesture, HandData, SceneConfig, GalleryPhoto } from '../types';
 import { BirthdayGiftConfig, formatOrdinalAge } from '../lib/shareConfig';
 import { SnakeStarCrest } from './BirthdayModals';
 
@@ -70,8 +70,9 @@ interface Props {
   config: SceneConfig;
   setConfig: React.Dispatch<React.SetStateAction<SceneConfig>>;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  galleryImages: string[];
-  onRemoveImage: (url: string) => void;
+  galleryImages: GalleryPhoto[];
+  onRemoveImage: (id: string) => void;
+  onUpdateImageCaption: (id: string, caption: string) => void;
   audioName?: string;
   isCustomAudio: boolean;
   onAudioUpload?: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -91,6 +92,7 @@ interface Props {
   blowProgress: number;
   onToggleMic: () => void;
   wishCount: number;
+  hasOpenedLetter?: boolean;
   onOpenWishModal: () => void;
   onOpenLetterModal: () => void;
   onOpenShareModal: () => void;
@@ -109,6 +111,7 @@ const UIOverlay: React.FC<Props> = ({
   onImageUpload,
   galleryImages,
   onRemoveImage,
+  onUpdateImageCaption,
   audioName,
   isCustomAudio,
   onAudioUpload,
@@ -128,6 +131,7 @@ const UIOverlay: React.FC<Props> = ({
   blowProgress,
   onToggleMic,
   wishCount,
+  hasOpenedLetter = false,
   onOpenWishModal,
   onOpenLetterModal,
   onOpenShareModal,
@@ -455,46 +459,93 @@ const UIOverlay: React.FC<Props> = ({
               {showGallery && (
                 <div
                   data-ui-modal="true"
-                  className="absolute top-10 left-0 w-72 rounded-xl p-4 backdrop-blur-xl z-50 animate-in fade-in slide-in-from-top-4"
-                  style={{ background: 'rgba(20,12,32,0.93)', border: '1px solid rgba(255,216,155,0.25)', boxShadow: '0 12px 40px rgba(0,0,0,0.65)' }}
+                  className="absolute top-10 left-0 w-80 rounded-xl p-4 backdrop-blur-xl z-50 animate-in fade-in slide-in-from-top-4"
+                  style={{ background: 'rgba(20,12,32,0.94)', border: '1px solid rgba(255,216,155,0.28)', boxShadow: '0 12px 40px rgba(0,0,0,0.68)' }}
                 >
                   <div className="flex justify-between items-center mb-3 border-b pb-2" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
                     <h3 className="text-xs tracking-widest font-semibold" style={{ color: gold }}>回忆相册</h3>
                     <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.45)' }}>{galleryImages.length} 张</span>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2 max-h-[300px] overflow-y-auto custom-scrollbar mb-3">
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      onChange={onImageUpload}
-                      className="hidden"
-                      multiple
-                      accept="image/*"
-                    />
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="aspect-square flex flex-col items-center justify-center border border-dashed rounded-lg transition-colors cursor-pointer"
-                      style={{ borderColor: 'rgba(255,255,255,0.22)', color: 'rgba(255,255,255,0.5)' }}
-                    >
-                      <Plus size={16} />
-                    </button>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={onImageUpload}
+                    className="hidden"
+                    multiple
+                    accept="image/*"
+                  />
 
-                    {galleryImages.map((img, idx) => (
-                      <div key={img + idx} className="relative group aspect-square rounded-lg overflow-hidden border" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
-                        <img src={img} alt={`img-${idx}`} className="w-full h-full object-cover opacity-85 group-hover:opacity-100 transition-opacity" />
-                        <button
-                          onClick={() => onRemoveImage(img)}
-                          className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                          style={{ background: 'rgba(0,0,0,0.55)', color: '#ff8ea8' }}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full py-2 mb-3 flex items-center justify-center gap-1.5 border border-dashed rounded-lg text-xs transition-colors hover:bg-white/5 cursor-pointer"
+                    style={{ borderColor: 'rgba(255,216,155,0.35)', color: gold }}
+                  >
+                    <Plus size={14} />
+                    <span>添加回忆照片</span>
+                  </button>
+
+                  {galleryImages.length > 0 ? (
+                    <div className="space-y-2.5 max-h-[320px] overflow-y-auto custom-scrollbar pr-0.5 mb-2.5">
+                      {galleryImages.map((photo, idx) => (
+                        <div
+                          key={photo.id}
+                          className="flex items-start gap-2.5 p-2 rounded-lg border"
+                          style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,216,155,0.16)' }}
                         >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                          <div
+                            className="relative w-14 h-14 rounded-md overflow-hidden border shrink-0"
+                            style={{ borderColor: 'rgba(255,216,155,0.25)' }}
+                          >
+                            <img
+                              src={photo.url}
+                              alt={`photo-${idx}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+
+                          <div className="flex-1 min-w-0 flex flex-col gap-1">
+                            <input
+                              type="text"
+                              maxLength={40}
+                              value={photo.caption || ''}
+                              onChange={(e) => onUpdateImageCaption(photo.id, e.target.value)}
+                              placeholder="在照片下方写一句话…"
+                              className="w-full rounded-md px-2 py-1.5 text-[11px] border outline-none"
+                              style={{
+                                background: 'rgba(12,6,22,0.65)',
+                                borderColor: 'rgba(255,216,155,0.25)',
+                                color: '#fff5e8',
+                              }}
+                            />
+                            <div className="flex items-center justify-between text-[10px]" style={{ color: 'rgba(255,255,255,0.38)' }}>
+                              <span>{(photo.caption || '').length}/40</span>
+                              <button
+                                type="button"
+                                onClick={() => onRemoveImage(photo.id)}
+                                className="inline-flex items-center gap-0.5 hover:text-rose-300 transition-colors cursor-pointer"
+                                style={{ color: '#ff8ea8' }}
+                              >
+                                <Trash2 size={11} />
+                                <span>删除</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div
+                      className="py-5 text-center text-[11px] rounded-lg border border-dashed mb-2.5"
+                      style={{ borderColor: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.42)' }}
+                    >
+                      上传照片后可为每张写下专属配文
+                    </div>
+                  )}
+
                   <div className="text-[10px] text-center" style={{ color: 'rgba(255,255,255,0.38)' }}>
-                    支持 JPG / PNG / WEBP，照片保存在本机浏览器，悬停可删除
+                    配文将实时显示在 3D 拍立得照片下方，点击照片可放大细看
                   </div>
                 </div>
               )}
@@ -518,15 +569,22 @@ const UIOverlay: React.FC<Props> = ({
             {giftConfig?.letter && (
               <button
                 onClick={onOpenLetterModal}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs tracking-wider transition-all duration-300 backdrop-blur-md hover:brightness-115 cursor-pointer"
+                className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs tracking-wider transition-all duration-300 backdrop-blur-md hover:brightness-115 cursor-pointer"
                 style={{
-                  background: 'rgba(255,216,155,0.14)',
-                  borderColor: 'rgba(255,216,155,0.52)',
+                  background: !candlesLit && !hasOpenedLetter ? 'rgba(255,122,162,0.22)' : 'rgba(255,216,155,0.14)',
+                  borderColor: !candlesLit && !hasOpenedLetter ? 'rgba(255,156,192,0.75)' : 'rgba(255,216,155,0.52)',
                   color: gold,
+                  boxShadow: !candlesLit && !hasOpenedLetter ? '0 0 16px rgba(255,122,162,0.38)' : undefined,
                 }}
               >
                 <MailOpen size={13} />
                 <span>生日信笺</span>
+                {!candlesLit && !hasOpenedLetter && (
+                  <span className="relative flex h-2 w-2 ml-0.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-pink-400" />
+                  </span>
+                )}
               </button>
             )}
 
@@ -906,6 +964,37 @@ const UIOverlay: React.FC<Props> = ({
             </>
           ) : (
             <>
+              {giftConfig?.letter && (
+                <button
+                  type="button"
+                  onClick={onOpenLetterModal}
+                  className="relative flex items-center gap-2 px-5 py-2.5 rounded-full border backdrop-blur-xl text-xs md:text-sm font-medium tracking-[0.16em] transition-all duration-300 hover:scale-105 cursor-pointer"
+                  style={
+                    !hasOpenedLetter
+                      ? {
+                          background: 'linear-gradient(135deg, rgba(255,122,162,0.36), rgba(255,216,155,0.32))',
+                          borderColor: 'rgba(255,216,155,0.78)',
+                          color: '#fff8ee',
+                          boxShadow: '0 0 26px rgba(255,146,188,0.45)',
+                        }
+                      : {
+                          background: 'rgba(255,216,155,0.14)',
+                          borderColor: 'rgba(255,216,155,0.52)',
+                          color: '#fff4e4',
+                        }
+                  }
+                >
+                  <MailOpen size={15} style={{ color: gold }} />
+                  <span>{hasOpenedLetter ? '重温生日信笺' : '拆开生日信笺'}</span>
+                  {!hasOpenedLetter && (
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-200" />
+                    </span>
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onToggleCandles}

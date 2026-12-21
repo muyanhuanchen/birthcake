@@ -8,6 +8,7 @@ export interface StoredImage {
   id: string;
   name: string;
   blob: Blob;
+  caption?: string;
 }
 
 const DB_NAME = 'birthday-cake';
@@ -42,6 +43,23 @@ export async function deleteImage(id: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).delete(id);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+
+export async function updateImageCaption(id: string, caption: string): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result as StoredImage | undefined;
+      if (existing) {
+        store.put({ ...existing, caption });
+      }
+    };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error); };
   });
