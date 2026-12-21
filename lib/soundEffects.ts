@@ -96,3 +96,70 @@ export function playWishChime(): void {
     osc.stop(start + 1.15);
   });
 }
+
+/** 播放轻脆的气球破裂声 + 细碎星尘风铃回响（趣味解压且不刺耳） */
+export function playBalloonPop(): void {
+  const ctx = getSfxContext();
+  if (!ctx) return;
+
+  const t0 = ctx.currentTime;
+
+  // 1. 轻脆的弹性“噗”破音（短促下坠正弦）
+  const popOsc = ctx.createOscillator();
+  const popGain = ctx.createGain();
+  popOsc.type = 'sine';
+  popOsc.frequency.setValueAtTime(360, t0);
+  popOsc.frequency.exponentialRampToValueAtTime(68, t0 + 0.065);
+  popGain.gain.setValueAtTime(0.0001, t0);
+  popGain.gain.linearRampToValueAtTime(0.18, t0 + 0.006);
+  popGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+  popOsc.connect(popGain);
+  popGain.connect(ctx.destination);
+  popOsc.start(t0);
+  popOsc.stop(t0 + 0.09);
+
+  // 2. 极短气流爆裂声（滤波白噪）
+  const noiseDur = 0.065;
+  const sampleCount = Math.floor(ctx.sampleRate * noiseDur);
+  const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < sampleCount; i++) {
+    const env = Math.pow(1 - i / sampleCount, 2.4);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1450, t0);
+  filter.Q.value = 1.1;
+
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.0001, t0);
+  noiseGain.gain.linearRampToValueAtTime(0.14, t0 + 0.005);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + noiseDur);
+
+  noise.connect(filter);
+  filter.connect(noiseGain);
+  noiseGain.connect(ctx.destination);
+  noise.start(t0);
+  noise.stop(t0 + noiseDur + 0.01);
+
+  // 3. 星屑彩纸散落的晶莹风铃微音
+  const sparkleNotes = [1318.5, 1567.98, 2093.0]; // E6, G6, C7
+  sparkleNotes.forEach((freq, idx) => {
+    const st = t0 + 0.03 + idx * 0.055;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, st);
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.linearRampToValueAtTime(0.048, st + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + 0.42);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(st);
+    osc.stop(st + 0.45);
+  });
+}

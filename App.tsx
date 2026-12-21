@@ -5,13 +5,14 @@ import UIOverlay from './components/UIOverlay';
 import HandController from './components/HandController';
 import AudioHandler, { BUILTIN_MUSICBOX_URL } from './components/AudioHandler';
 import IntroOverlay from './components/IntroOverlay';
+import BlessingMeteors from './components/BlessingMeteors';
 import {
   LetterCardModal,
   WishComposerModal,
   WishDetailToast,
   ShareGiftModal,
 } from './components/BirthdayModals';
-import { PARTICLE_COUNT, COLOR_PALETTE, GALLERY_IMAGES } from './constants';
+import { PARTICLE_COUNT, COLOR_PALETTE } from './constants';
 import { saveImage, deleteImage, loadImages } from './lib/imageStore';
 import {
   BirthdayGiftConfig,
@@ -44,6 +45,10 @@ const App: React.FC = () => {
   const [giftConfig, setGiftConfig] = useState<BirthdayGiftConfig | null>(
     () => parseGiftFromUrl() ?? loadLocalGiftConfig()
   );
+  // 通过 #gift=... 分享链接打开时视为收礼人视角，隐藏「定制送给TA」入口
+  const [isRecipientView, setIsRecipientView] = useState<boolean>(
+    () => Boolean(parseGiftFromUrl())
+  );
 
   // 星空心愿列表
   const [wishes, setWishes] = useState<WishItem[]>(() => loadWishes());
@@ -71,6 +76,7 @@ const App: React.FC = () => {
   useEffect(() => {
     const onHashChange = () => {
       const parsed = parseGiftFromUrl();
+      setIsRecipientView(Boolean(parsed));
       if (parsed) setGiftConfig(parsed);
     };
     window.addEventListener('hashchange', onHashChange);
@@ -223,10 +229,8 @@ const App: React.FC = () => {
     return () => { alive = false; };
   }, []);
 
-  const galleryImages = useMemo(() => [
-    ...userImages.map(u => u.url),
-    ...GALLERY_IMAGES.filter(g => !removedDefaults.includes(g)),
-  ], [userImages, removedDefaults]);
+  // 仅展示用户真实上传的照片（无上传时夜空由星光流星弹幕温柔陪伴，不显示占位方块）
+  const galleryImages = useMemo(() => userImages.map((u) => u.url), [userImages]);
 
   const [handTrackingEnabled, setHandTrackingEnabled] = useState(false);
   const [showIntro, setShowIntro] = useState(true);
@@ -237,16 +241,16 @@ const App: React.FC = () => {
   const [audioUrl, setAudioUrl] = useState<string>(BUILTIN_MUSICBOX_URL);
   const [audioName, setAudioName] = useState<string>(DEFAULT_AUDIO_NAME);
 
-  // 场景配置
+  // 场景配置（超高密 GPU 碎钻星光粒子 + 法式高定甜点与珍珠链）
   const [config, setConfig] = useState<SceneConfig>({
-    particleCount: LITE_MODE ? 1600 : PARTICLE_COUNT,
-    berryCount: LITE_MODE ? 65 : 160,
-    pearlCount: LITE_MODE ? 80 : 200,
+    particleCount: LITE_MODE ? 10000 : PARTICLE_COUNT,
+    berryCount: LITE_MODE ? 24 : 54,
+    pearlCount: LITE_MODE ? 72 : 180,
     particleColor1: COLOR_PALETTE.primary,
     particleColor2: COLOR_PALETTE.secondary,
-    berryColor1: '#ff5e84',
-    berryColor2: '#fff0dc',
-    pearlColor: '#f5cb75',
+    berryColor1: '#ff7aa8',
+    berryColor2: '#fff3e6',
+    pearlColor: '#fae4bc',
   });
 
   const [handData, setHandData] = useState<HandData>({
@@ -408,6 +412,7 @@ const App: React.FC = () => {
         wishBannerVisible={wishBannerVisible}
         bannerText={bannerText}
         giftConfig={giftConfig}
+        isRecipientView={isRecipientView}
         onUpdateGiftConfig={handleUpdateGiftConfig}
         micActive={micActive}
         micError={micError}
@@ -419,6 +424,14 @@ const App: React.FC = () => {
         onOpenLetterModal={() => setShowLetterModal(true)}
         onOpenShareModal={() => setShowShareModal(true)}
         onLaunchFireworks={() => setFireworkTrigger((t) => t + 1)}
+      />
+
+      {/* A+B 结合：动态随机配对的星光「流星衔语」祝福弹幕 */}
+      <BlessingMeteors
+        wishes={wishes}
+        recipientName={giftConfig?.name}
+        age={giftConfig?.age}
+        visible={!showIntro}
       />
 
       {/* 许愿卡 / 火漆印星光贺卡 / 一键定制分享弹窗 / 星空心愿重温 */}

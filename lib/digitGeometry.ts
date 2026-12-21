@@ -8,6 +8,7 @@ import * as THREE from 'three';
 
 export interface DigitStroke {
   geometry: THREE.TubeGeometry;
+  curve: THREE.Curve<THREE.Vector3>;
   caps: THREE.Vector3[];
 }
 
@@ -34,6 +35,7 @@ function makeClosedOval(cx: number, cy: number, rx: number, ry: number, segments
   const curve = new THREE.CatmullRomCurve3(pts, true);
   return {
     geometry: new THREE.TubeGeometry(curve, segments, TUBE_RADIUS, RADIAL_SEGS, true),
+    curve,
     caps: [],
   };
 }
@@ -45,6 +47,7 @@ function makePathStroke(curves: THREE.Curve<THREE.Vector3>[], tubularSegments = 
   const end = path.getPoint(1);
   return {
     geometry: new THREE.TubeGeometry(path, tubularSegments, TUBE_RADIUS, RADIAL_SEGS, false),
+    curve: path,
     caps: [start, end],
   };
 }

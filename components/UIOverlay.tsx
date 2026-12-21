@@ -83,6 +83,7 @@ interface Props {
   wishBannerVisible: boolean;
   bannerText?: string;
   giftConfig: BirthdayGiftConfig | null;
+  isRecipientView?: boolean;
   onUpdateGiftConfig: (next: BirthdayGiftConfig | null) => void;
   micActive: boolean;
   micError: string | null;
@@ -119,6 +120,7 @@ const UIOverlay: React.FC<Props> = ({
   wishBannerVisible,
   bannerText,
   giftConfig,
+  isRecipientView = false,
   onUpdateGiftConfig,
   micActive,
   micError,
@@ -236,39 +238,69 @@ const UIOverlay: React.FC<Props> = ({
             </p>
 
             {/* 自定义生日倒计时 */}
+            {(countdown || !isRecipientView) && (
             <div className="relative mt-3.5">
               <div className="flex items-center gap-2 flex-wrap">
                 {countdown ? (
                   countdown.isToday ? (
-                    <button
-                      onClick={() => setShowDatePicker(!showDatePicker)}
-                      className="flex items-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-md text-xs font-semibold tracking-wider transition-all hover:brightness-110 cursor-pointer"
-                      style={{
-                        borderColor: 'rgba(255,122,162,0.55)',
-                        background: 'rgba(255,122,162,0.16)',
-                        color: '#ffe8ee',
-                        boxShadow: '0 0 20px rgba(255,122,162,0.28)',
-                      }}
-                      title="点击修改生日日期"
-                    >
-                      <span>🎂 就是今天 · 祝你生日快乐！</span>
-                      <Calendar size={12} style={{ color: gold }} />
-                    </button>
-                  ) : (
-                    <>
+                    isRecipientView ? (
+                      <div
+                        className="flex items-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-md text-xs font-semibold tracking-wider select-none"
+                        style={{
+                          borderColor: 'rgba(255,122,162,0.55)',
+                          background: 'rgba(255,122,162,0.16)',
+                          color: '#ffe8ee',
+                          boxShadow: '0 0 20px rgba(255,122,162,0.28)',
+                        }}
+                      >
+                        <span>🎂 就是今天 · 祝你生日快乐！</span>
+                        <Calendar size={12} style={{ color: gold }} />
+                      </div>
+                    ) : (
                       <button
                         onClick={() => setShowDatePicker(!showDatePicker)}
-                        className="flex items-center gap-1.5 px-2 py-1 rounded-md border backdrop-blur-md text-[11px] transition-colors cursor-pointer"
+                        className="flex items-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-md text-xs font-semibold tracking-wider transition-all hover:brightness-110 cursor-pointer"
                         style={{
-                          borderColor: 'rgba(255,216,155,0.32)',
-                          background: 'rgba(255,216,155,0.08)',
-                          color: gold,
+                          borderColor: 'rgba(255,122,162,0.55)',
+                          background: 'rgba(255,122,162,0.16)',
+                          color: '#ffe8ee',
+                          boxShadow: '0 0 20px rgba(255,122,162,0.28)',
                         }}
                         title="点击修改生日日期"
                       >
-                        <Calendar size={12} />
-                        <span>{giftConfig?.month}月{giftConfig?.day}日</span>
+                        <span>🎂 就是今天 · 祝你生日快乐！</span>
+                        <Calendar size={12} style={{ color: gold }} />
                       </button>
+                    )
+                  ) : (
+                    <>
+                      {isRecipientView ? (
+                        <div
+                          className="flex items-center gap-1.5 px-2 py-1 rounded-md border backdrop-blur-md text-[11px] select-none"
+                          style={{
+                            borderColor: 'rgba(255,216,155,0.32)',
+                            background: 'rgba(255,216,155,0.08)',
+                            color: gold,
+                          }}
+                        >
+                          <Calendar size={12} />
+                          <span>{giftConfig?.month}月{giftConfig?.day}日</span>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setShowDatePicker(!showDatePicker)}
+                          className="flex items-center gap-1.5 px-2 py-1 rounded-md border backdrop-blur-md text-[11px] transition-colors cursor-pointer"
+                          style={{
+                            borderColor: 'rgba(255,216,155,0.32)',
+                            background: 'rgba(255,216,155,0.08)',
+                            color: gold,
+                          }}
+                          title="点击修改生日日期"
+                        >
+                          <Calendar size={12} />
+                          <span>{giftConfig?.month}月{giftConfig?.day}日</span>
+                        </button>
+                      )}
                       <div className="flex items-center gap-1.5 text-xs font-semibold">
                         <span className="px-2 py-1 rounded-md border backdrop-blur-md" style={{ borderColor: 'rgba(255,216,155,0.3)', background: 'rgba(255,216,155,0.08)', color: gold }}>
                           {countdown.days} 天
@@ -302,7 +334,7 @@ const UIOverlay: React.FC<Props> = ({
               </div>
 
               {/* 生日日期、昵称与岁数快捷设置弹窗 */}
-              {showDatePicker && (
+              {!isRecipientView && showDatePicker && (
                 <div
                   data-ui-modal="true"
                   className="absolute top-10 left-0 w-72 rounded-xl p-4 backdrop-blur-xl z-50 animate-in fade-in slide-in-from-top-4"
@@ -403,6 +435,7 @@ const UIOverlay: React.FC<Props> = ({
                 </div>
               )}
             </div>
+            )}
           </div>
 
           {/* 快捷工具胶囊行：回忆相册 + 定制送给TA + 星愿数量 + 拆开信笺 */}
@@ -467,18 +500,20 @@ const UIOverlay: React.FC<Props> = ({
               )}
             </div>
 
-            <button
-              onClick={onOpenShareModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs tracking-wider transition-all duration-300 backdrop-blur-md hover:brightness-115 cursor-pointer"
-              style={{
-                background: 'linear-gradient(135deg, rgba(255,122,162,0.18), rgba(255,216,155,0.15))',
-                borderColor: 'rgba(255,168,192,0.48)',
-                color: '#ffe8ee',
-              }}
-            >
-              <Gift size={13} style={{ color: pink }} />
-              <span>定制送给TA</span>
-            </button>
+            {!isRecipientView && (
+              <button
+                onClick={onOpenShareModal}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs tracking-wider transition-all duration-300 backdrop-blur-md hover:brightness-115 cursor-pointer"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(255,122,162,0.18), rgba(255,216,155,0.15))',
+                  borderColor: 'rgba(255,168,192,0.48)',
+                  color: '#ffe8ee',
+                }}
+              >
+                <Gift size={13} style={{ color: pink }} />
+                <span>定制送给TA</span>
+              </button>
+            )}
 
             {giftConfig?.letter && (
               <button
@@ -663,7 +698,7 @@ const UIOverlay: React.FC<Props> = ({
                   <span>数量：{config.particleCount}</span>
                 </label>
                 <input
-                  type="range" min="1000" max="10000" step="500"
+                  type="range" min="10000" max="80000" step="4000"
                   value={config.particleCount}
                   onChange={(e) => handleConfigChange('particleCount', parseInt(e.target.value))}
                   className="w-full h-1 rounded-lg appearance-none cursor-pointer"
@@ -919,7 +954,7 @@ const UIOverlay: React.FC<Props> = ({
           className="px-5 py-1.5 rounded-full backdrop-blur-md text-[11px] tracking-[0.2em] border pointer-events-none text-center"
           style={{ background: 'rgba(20,12,32,0.52)', borderColor: 'rgba(255,255,255,0.1)', color: 'rgba(255,240,232,0.48)' }}
         >
-          拖动旋转 · 滚轮缩放 · 点击照片放大 · 吹气/点击蜡烛许愿 · 点一点小萌蛇{handTrackingEnabled ? ' · 比耶手势吹蜡烛' : ''}
+          拖动旋转 · 滚轮缩放 · 吹气/点击蜡烛许愿 · 点一点小萌蛇 · 戳一戳气球{handTrackingEnabled ? ' · 比耶手势吹蜡烛' : ''}
         </div>
       </div>
     </div>

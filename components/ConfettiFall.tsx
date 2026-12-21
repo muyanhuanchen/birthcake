@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { getSoftDotTexture } from '../lib/starTextures';
 
 interface ConfettiMote {
   speed: number;
@@ -9,10 +10,11 @@ interface ConfettiMote {
 }
 
 /**
- * 飘落的庆典星尘与彩纸 —— 香槟金、莓果粉与奶油白光点在夜空中轻盈飘落
+ * 飘落的庆典星尘与碎钻微光 —— 香槟金、莓果粉与奶油白柔光光点轻盈飘落
  */
-const ConfettiFall: React.FC<{ count?: number }> = ({ count = 1200 }) => {
+const ConfettiFall: React.FC<{ count?: number }> = ({ count = 900 }) => {
   const pointsRef = useRef<THREE.Points>(null);
+  const softDotTex = useMemo(() => getSoftDotTexture(), []);
   const AREA_RADIUS = 26;
   const TOP = 16;
   const BOTTOM = -8.5;
@@ -42,9 +44,9 @@ const ConfettiFall: React.FC<{ count?: number }> = ({ count = 1200 }) => {
       colors[i * 3 + 2] = c.b;
 
       motes.push({
-        speed: 0.45 + Math.random() * 1.05,
+        speed: 0.42 + Math.random() * 0.95,
         driftPhase: Math.random() * Math.PI * 2,
-        driftAmp: 0.18 + Math.random() * 0.55,
+        driftAmp: 0.18 + Math.random() * 0.52,
       });
     }
     return { positions, colors, motes };
@@ -81,13 +83,15 @@ const ConfettiFall: React.FC<{ count?: number }> = ({ count = 1200 }) => {
         <bufferAttribute attach="attributes-color" args={[colors, 3]} />
       </bufferGeometry>
       <pointsMaterial
-        size={0.15}
+        map={softDotTex}
+        size={0.22}
         vertexColors
         transparent
-        opacity={0.85}
+        opacity={0.76}
         sizeAttenuation
         depthWrite={false}
         blending={THREE.AdditiveBlending}
+        toneMapped={false}
       />
     </points>
   );

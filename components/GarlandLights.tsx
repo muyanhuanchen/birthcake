@@ -1,8 +1,9 @@
-import React, { useMemo, useRef, useLayoutEffect } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CAKE_TIERS } from '../constants';
+import { CAKE_BASE_Y, CAKE_TIERS, CAKE_TOP_Y } from '../constants';
 import { AppMode, AudioData, Gesture, HandData } from '../types';
+import { getCrossStarTexture, getHaloGlowTexture } from '../lib/starTextures';
 
 interface Props {
   mode: AppMode;
@@ -11,135 +12,237 @@ interface Props {
   count?: number;
 }
 
+const WRAP_TURNS = 3.25;
+const WRAP_OFFSET = 0.35;
+const GLINT_COUNT = 38;
+const COMET_COUNT = 2;
+
+const smoothstep = (edge0: number, edge1: number, x: number) => {
+  const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** 沿三层蛋糕外轮廓平滑过渡的丝带半径（台阶处柔和内收，保留优雅流体弧线） */
+function ribbonEnvelopeRadius(y: number): number {
+  const r0 = CAKE_TIERS[0].radius * 1.075;
+  const r1 = CAKE_TIERS[1].radius * 1.085;
+  const r2 = CAKE_TIERS[2].radius * 1.10;
+  const seam01 = CAKE_TIERS[0].yTop;
+  const seam12 = CAKE_TIERS[1].yTop;
+  const blend = 0.42;
+
+  const t01 = smoothstep(seam01 - blend, seam01 + blend, y);
+  const t12 = smoothstep(seam12 - blend, seam12 + blend, y);
+  const rMid = THREE.MathUtils.lerp(r0, r1, t01);
+  return THREE.MathUtils.lerp(rMid, r2, t12);
+}
+
 /**
- * 蛋糕花边星光灯带 —— 沿三层蛋糕奶油波浪与底边环绕，随音乐律动闪烁
+ * 3D 螺旋星光丝带 + 游走四角星芒（复刻开场动画标志性流光丝带）
  */
-const GarlandLights: React.FC<Props> = ({ mode, audioData, handData, count = 240 }) => {
-  const meshRef = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const tempColor = useMemo(() => new THREE.Color(), []);
+const GarlandLights: React.FC<Props> = ({ mode, audioData, handData }) => {
+  const groupRef = useRef<THREE.Group>(null);
+  const outerMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const midMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const coreMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const glintRefs = useRef<(THREE.Sprite | null)[]>([]);
+  const cometRefs = useRef<(THREE.Group | null)[]>([]);
+  const visibilityRef = useRef(1);
 
-  const { cakePositions, floatPositions, explosionDirs, phases, colors } = useMemo(() => {
-    const cakePositions = new Float32Array(count * 3);
-    const floatPositions = new Float32Array(count * 3);
-    const explosionDirs = new Float32Array(count * 3);
-    const phases = new Float32Array(count);
-    const colors = new Float32Array(count * 3);
+  const crossTex = useMemo(() => getCrossStarTexture(), []);
+  const haloTex = useMemo(() => getHaloGlowTexture(), []);
 
-    const champagne = new THREE.Color('#ffd89b');
-    const berry = new THREE.Color('#ff7aa2');
-    const cream = new THREE.Color('#fff5e4');
+  // 构建 3.25 圈盘旋上升的 3D 螺旋曲线与三层嵌套发光丝带几何体
+  const { curve, outerGeo, midGeo, coreGeo } = useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    const samples = 240;
+    const yStart = CAKE_BASE_Y + 0.14;
+    const yEnd = CAKE_TOP_Y + 0.14;
 
-    // 按三层半径比例分配灯珠，形成每层的波浪花边环与底环
-    const totalR = CAKE_TIERS.reduce((sum, t) => sum + t.radius, 0);
-    let cursor = 0;
-
-    CAKE_TIERS.forEach((tier, tierIdx) => {
-      const isLast = tierIdx === CAKE_TIERS.length - 1;
-      const tierCount = isLast ? count - cursor : Math.round((tier.radius / totalR) * count);
-      const scallops = tierIdx === 0 ? 12 : tierIdx === 1 ? 9 : 6;
-      const midY = (tier.yBottom + tier.yTop) * 0.5 + 0.15;
-
-      for (let j = 0; j < tierCount && cursor < count; j++, cursor++) {
-        const angle = (j / tierCount) * Math.PI * 2;
-        const r = tier.radius * 1.07 + 0.08;
-        // 优雅的垂坠花边弧线
-        const drape = Math.abs(Math.sin(angle * scallops)) * (tier.yTop - tier.yBottom) * 0.34;
-        const y = j % 3 === 0 ? tier.yBottom + 0.1 : midY + drape;
-
-        cakePositions[cursor * 3] = Math.cos(angle) * r;
-        cakePositions[cursor * 3 + 1] = y;
-        cakePositions[cursor * 3 + 2] = Math.sin(angle) * r;
-
-        floatPositions[cursor * 3] = (Math.random() - 0.5) * 22;
-        floatPositions[cursor * 3 + 1] = (Math.random() - 0.5) * 16;
-        floatPositions[cursor * 3 + 2] = (Math.random() - 0.5) * 18;
-
-        const ex = Math.cos(angle);
-        const ey = (Math.random() - 0.4) * 0.8;
-        const ez = Math.sin(angle);
-        const len = Math.hypot(ex, ey, ez) || 1;
-        explosionDirs[cursor * 3] = ex / len;
-        explosionDirs[cursor * 3 + 1] = ey / len;
-        explosionDirs[cursor * 3 + 2] = ez / len;
-
-        phases[cursor] = (j / tierCount) * Math.PI * 4 + tierIdx;
-
-        const pick = j % 5;
-        const c = pick < 3 ? champagne : pick === 3 ? berry : cream;
-        colors[cursor * 3] = c.r;
-        colors[cursor * 3 + 1] = c.g;
-        colors[cursor * 3 + 2] = c.b;
-      }
-    });
-
-    return { cakePositions, floatPositions, explosionDirs, phases, colors };
-  }, [count]);
-
-  const currentPos = useRef(new Float32Array(cakePositions));
-
-  useLayoutEffect(() => {
-    currentPos.current = new Float32Array(cakePositions);
-    if (!meshRef.current) return;
-    for (let i = 0; i < count; i++) {
-      dummy.position.set(cakePositions[i * 3], cakePositions[i * 3 + 1], cakePositions[i * 3 + 2]);
-      dummy.scale.setScalar(0.1);
-      dummy.updateMatrix();
-      meshRef.current.setMatrixAt(i, dummy.matrix);
-      tempColor.setRGB(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
-      meshRef.current.setColorAt(i, tempColor);
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples;
+      const y = THREE.MathUtils.lerp(yStart, yEnd, u);
+      const theta = u * Math.PI * 2 * WRAP_TURNS + WRAP_OFFSET;
+      const r = ribbonEnvelopeRadius(y);
+      pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
     }
-    meshRef.current.instanceMatrix.needsUpdate = true;
-    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
-  }, [cakePositions, colors, count, dummy, tempColor]);
+
+    const ribbonCurve = new THREE.CatmullRomCurve3(pts);
+    return {
+      curve: ribbonCurve,
+      outerGeo: new THREE.TubeGeometry(ribbonCurve, 260, 0.145, 8, false),
+      midGeo: new THREE.TubeGeometry(ribbonCurve, 260, 0.052, 8, false),
+      coreGeo: new THREE.TubeGeometry(ribbonCurve, 260, 0.019, 6, false),
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      outerGeo.dispose();
+      midGeo.dispose();
+      coreGeo.dispose();
+    };
+  }, [outerGeo, midGeo, coreGeo]);
+
+  // 沿丝带分布的 38 颗偶发璀璨四角星芒
+  const glints = useMemo(() => {
+    return Array.from({ length: GLINT_COUNT }, (_, i) => {
+      const u = (i + 0.25 + Math.random() * 0.5) / GLINT_COUNT;
+      const pos = curve.getPointAt(THREE.MathUtils.clamp(u, 0.01, 0.99));
+      return {
+        pos,
+        phase: Math.random() * Math.PI * 2,
+        freq: 1.15 + Math.random() * 2.1,
+        baseSize: 0.42 + Math.random() * 0.62,
+        warm: i % 2 === 0,
+      };
+    });
+  }, [curve]);
+
+  const cometPoint = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((state, delta) => {
-    if (!meshRef.current) return;
     const dt = Math.min(delta, 0.05);
     const t = state.clock.getElapsedTime();
     const beat = audioData.averageFrequency / 255;
     const isShattering = handData.gesture === Gesture.OPEN || handData.gesture === Gesture.PINCH;
-    const speed = isShattering ? 4 * dt : 2.2 * dt;
 
-    for (let i = 0; i < count; i++) {
-      const ix = i * 3;
-      let tx = mode === AppMode.CAKE ? cakePositions[ix] : floatPositions[ix];
-      let ty = mode === AppMode.CAKE ? cakePositions[ix + 1] : floatPositions[ix + 1];
-      let tz = mode === AppMode.CAKE ? cakePositions[ix + 2] : floatPositions[ix + 2];
+    // 漂浮或手势绽放时丝带柔化淡出，蛋糕形态时优雅显现
+    const targetVis = mode === AppMode.CAKE && !isShattering ? 1 : 0;
+    visibilityRef.current = THREE.MathUtils.lerp(visibilityRef.current, targetVis, dt * 3.2);
+    const vis = visibilityRef.current;
 
-      if (isShattering) {
-        const exp = 8.5 * (1 + beat * 0.4);
-        tx += explosionDirs[ix] * exp;
-        ty += explosionDirs[ix + 1] * exp;
-        tz += explosionDirs[ix + 2] * exp;
-      }
-
-      currentPos.current[ix] += (tx - currentPos.current[ix]) * speed;
-      currentPos.current[ix + 1] += (ty - currentPos.current[ix + 1]) * speed;
-      currentPos.current[ix + 2] += (tz - currentPos.current[ix + 2]) * speed;
-
-      const twinkle = 0.55 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.4 + phases[i]));
-      const boost = 1 + beat * 1.5 * (0.5 + 0.5 * Math.sin(t * 5.5 + phases[i] * 2));
-      const intensity = twinkle * boost;
-
-      tempColor.setRGB(colors[ix] * intensity, colors[ix + 1] * intensity, colors[ix + 2] * intensity);
-      meshRef.current.setColorAt(i, tempColor);
-
-      const s = 0.095 * (1 + beat * 0.55 * (0.5 + 0.5 * Math.sin(t * 5 + phases[i])));
-      dummy.position.set(currentPos.current[ix], currentPos.current[ix + 1], currentPos.current[ix + 2]);
-      dummy.scale.setScalar(s);
-      dummy.updateMatrix();
-      meshRef.current.setMatrixAt(i, dummy.matrix);
+    if (groupRef.current) {
+      const scaleExpand = 1 + (1 - vis) * 0.32;
+      groupRef.current.scale.setScalar(scaleExpand);
+      groupRef.current.visible = vis > 0.015;
     }
-    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
-    meshRef.current.instanceMatrix.needsUpdate = true;
+
+    if (vis <= 0.015) return;
+
+    const pulse = 0.92 + 0.08 * Math.sin(t * 2.2) + beat * 0.35;
+    if (outerMatRef.current) outerMatRef.current.opacity = 0.11 * vis * pulse;
+    if (midMatRef.current) midMatRef.current.opacity = 0.34 * vis * pulse;
+    if (coreMatRef.current) coreMatRef.current.opacity = 0.86 * vis * Math.min(1.25, pulse);
+
+    // 更新丝带游走四角星闪
+    for (let i = 0; i < GLINT_COUNT; i++) {
+      const sprite = glintRefs.current[i];
+      if (!sprite) continue;
+      const g = glints[i];
+      const wave = Math.pow(0.5 + 0.5 * Math.sin(t * g.freq + g.phase), 9);
+      const strength = (wave + beat * 0.22 * (0.5 + 0.5 * Math.sin(t * 5 + g.phase))) * vis;
+      if (strength < 0.05) {
+        sprite.visible = false;
+        continue;
+      }
+      sprite.visible = true;
+      const s = g.baseSize * (0.65 + strength * 0.95);
+      sprite.scale.set(s, s, 1);
+      (sprite.material as THREE.SpriteMaterial).opacity = Math.min(1, strength * 0.95);
+    }
+
+    // 更新沿丝带缓缓向上流淌的 2 颗流光彗星头
+    for (let c = 0; c < COMET_COUNT; c++) {
+      const node = cometRefs.current[c];
+      if (!node) continue;
+      const u = (t * 0.085 + c * 0.5) % 1;
+      curve.getPointAt(u, cometPoint);
+      node.position.copy(cometPoint);
+      const edgeFade = Math.sin(u * Math.PI);
+      const s = (0.75 + beat * 0.45) * edgeFade * vis;
+      node.scale.setScalar(Math.max(0.001, s));
+    }
   });
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, count]} key={count}>
-      <sphereGeometry args={[1, 8, 8]} />
-      <meshBasicMaterial toneMapped={false} />
-    </instancedMesh>
+    <group ref={groupRef}>
+      {/* 外层玫瑰柔雾光带 */}
+      <mesh geometry={outerGeo}>
+        <meshBasicMaterial
+          ref={outerMatRef}
+          color="#ff8eb8"
+          transparent
+          opacity={0.11}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* 中层香槟暖金丝光 */}
+      <mesh geometry={midGeo}>
+        <meshBasicMaterial
+          ref={midMatRef}
+          color="#ffd49b"
+          transparent
+          opacity={0.34}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* 内层奶油白高光丝芯 */}
+      <mesh geometry={coreGeo}>
+        <meshBasicMaterial
+          ref={coreMatRef}
+          color="#fff9f0"
+          transparent
+          opacity={0.86}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* 沿丝带间歇绽放的四角星芒 */}
+      {glints.map((g, i) => (
+        <sprite
+          key={i}
+          ref={(el) => { glintRefs.current[i] = el; }}
+          position={[g.pos.x, g.pos.y, g.pos.z]}
+        >
+          <spriteMaterial
+            map={crossTex}
+            color={g.warm ? '#fff3dc' : '#ffc8de'}
+            transparent
+            opacity={0}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </sprite>
+      ))}
+
+      {/* 沿丝带游走的流光光点 */}
+      {Array.from({ length: COMET_COUNT }, (_, c) => (
+        <group key={c} ref={(el) => { cometRefs.current[c] = el; }}>
+          <sprite scale={[2.0, 2.0, 1]}>
+            <spriteMaterial
+              map={haloTex}
+              color={c === 0 ? '#ffd8a4' : '#ff9ec2'}
+              transparent
+              opacity={0.55}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
+          <sprite scale={[1.05, 1.05, 1]}>
+            <spriteMaterial
+              map={crossTex}
+              color="#fffaf2"
+              transparent
+              opacity={0.95}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
+        </group>
+      ))}
+    </group>
   );
 };
 

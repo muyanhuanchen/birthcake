@@ -16,6 +16,7 @@ import {
   buildShareUrl,
   formatOrdinalAge,
 } from '../lib/shareConfig';
+import { playWishChime } from '../lib/soundEffects';
 
 const GOLD = '#ffd89b';
 const PINK = '#ff7aa2';
@@ -68,138 +69,363 @@ export const SnakeStarCrest: React.FC<{ size?: number; color?: string }> = ({
 );
 
 /* ------------------------------------------------------------------ */
-/* 1. 火漆印星光信封 & 生日贺卡弹窗                                     */
+/* 1. 火漆印星光信封（真实 3D 翻盖 + 抽信纸展开动画）& 高定生日信笺       */
 /* ------------------------------------------------------------------ */
 interface LetterModalProps {
   gift: BirthdayGiftConfig;
   onClose: () => void;
-  onProceedToWish: () => void;
+  onProceedToWish?: () => void;
 }
+
+const SEAL_SPARKS = Array.from({ length: 12 }, (_, i) => {
+  const angle = (i / 12) * Math.PI * 2;
+  const dist = 48 + (i % 3) * 18;
+  return {
+    dx: Math.round(Math.cos(angle) * dist),
+    dy: Math.round(Math.sin(angle) * dist),
+    size: i % 2 === 0 ? 6 : 4,
+    color: i % 3 === 0 ? '#ffe09e' : i % 3 === 1 ? '#ff94bc' : '#fff9f0',
+  };
+});
 
 export const LetterCardModal: React.FC<LetterModalProps> = ({
   gift,
   onClose,
-  onProceedToWish,
 }) => {
-  const [opened, setOpened] = useState(false);
+  const [stage, setStage] = useState<'sealed' | 'opening' | 'opened'>('sealed');
+
+  useEffect(() => {
+    if (stage !== 'opening') return;
+    const timer = window.setTimeout(() => setStage('opened'), 1180);
+    return () => window.clearTimeout(timer);
+  }, [stage]);
+
+  const handleUnseal = () => {
+    if (stage !== 'sealed') return;
+    playWishChime();
+    setStage('opening');
+  };
+
+  const isOpening = stage === 'opening';
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-auto animate-in fade-in"
-      style={{ background: 'rgba(8, 4, 16, 0.72)', backdropFilter: 'blur(8px)' }}
+      style={{ background: 'rgba(8, 4, 16, 0.76)', backdropFilter: 'blur(9px)' }}
       onClick={onClose}
     >
-      <div
-        className="relative w-full max-w-md rounded-2xl p-6 md:p-8 border transition-all duration-500"
-        style={{
-          background: opened
-            ? 'linear-gradient(155deg, rgba(36, 20, 48, 0.96), rgba(20, 12, 32, 0.96))'
-            : 'linear-gradient(155deg, rgba(44, 22, 52, 0.96), rgba(24, 14, 38, 0.96))',
-          borderColor: 'rgba(255, 216, 155, 0.45)',
-          boxShadow: '0 24px 70px rgba(0, 0, 0, 0.75), 0 0 42px rgba(255, 122, 162, 0.25)',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-          style={{ color: 'rgba(255,255,255,0.5)' }}
-          aria-label="关闭"
+      <style>{`
+        @keyframes seal-spark-burst {
+          0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+          65% { opacity: 0.95; }
+          100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0); opacity: 0; }
+        }
+        @keyframes letter-unfold-in {
+          0% { transform: translateY(26px) scale(0.92); opacity: 0; }
+          100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .letter-unfold-anim {
+          animation: letter-unfold-in 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+      `}</style>
+
+      {stage !== 'opened' ? (
+        /* 未拆封 & 正在翻盖抽信纸：真实 3D 丝绒星光信封 */
+        <div
+          className="relative w-full max-w-md flex flex-col items-center gap-5 select-none"
+          onClick={(e) => e.stopPropagation()}
         >
-          <X size={16} />
-        </button>
-
-        {!opened ? (
-          /* 未拆封：火漆印星光信封 */
-          <div className="flex flex-col items-center text-center py-4 gap-5">
-            <div className="text-[11px] tracking-[0.35em] uppercase" style={{ color: 'rgba(255,216,155,0.75)' }}>
+          {/* 顶部轻柔抬头与关闭按钮 */}
+          <div className="w-full flex items-center justify-between px-1">
+            <span className="text-[11px] tracking-[0.32em] uppercase" style={{ color: 'rgba(255,216,155,0.78)' }}>
               A BIRTHDAY LETTER FOR YOU
-            </div>
-
-            <div className="text-xl md:text-2xl font-display italic" style={{ color: '#fff3e2' }}>
-              {gift.name ? `致 ${gift.name} 的生日信笺` : '一封专属生日信笺'}
-            </div>
-
-            {/* 灵蛇衔星火漆印交互按钮 */}
+            </span>
             <button
               type="button"
-              onClick={() => setOpened(true)}
-              className="group relative my-2 w-28 h-28 rounded-full flex flex-col items-center justify-center transition-all duration-300 hover:scale-108 cursor-pointer"
+              onClick={onClose}
+              className="p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+              style={{ color: 'rgba(255,255,255,0.55)' }}
+              aria-label="关闭"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div
+            className="text-xl md:text-2xl font-display italic text-center transition-opacity duration-300"
+            style={{ color: '#fff3e2', opacity: isOpening ? 0.45 : 1 }}
+          >
+            {gift.name ? `致 ${gift.name} 的生日信笺` : '一封专属生日信笺'}
+          </div>
+
+          {/* 真实 3D 翻盖信封容器 */}
+          <div
+            className="relative w-full max-w-[390px] aspect-[16/10.6] mt-4 mb-2"
+            style={{ perspective: '1050px' }}
+          >
+            {/* 1. 信封背板与暗红紫绒面内衬 */}
+            <div
+              className="absolute inset-0 rounded-2xl border overflow-hidden"
               style={{
-                background: 'radial-gradient(circle at 35% 30%, #ff8fb1, #c93b64 72%, #8a1f42)',
-                boxShadow: '0 0 36px rgba(255, 122, 162, 0.58), inset 0 2px 8px rgba(255,255,255,0.35)',
-                border: '2px solid rgba(255, 216, 155, 0.72)',
+                background: 'linear-gradient(160deg, #2b153b 0%, #190d26 100%)',
+                borderColor: 'rgba(255, 216, 155, 0.42)',
+                boxShadow: '0 26px 68px rgba(0, 0, 0, 0.78), 0 0 46px rgba(255, 122, 162, 0.24)',
               }}
             >
-              <div className="group-hover:scale-110 transition-transform">
-                <SnakeStarCrest size={52} color="#fff5e4" />
+              {/* 信封内衬细密星光斜纹 */}
+              <div
+                className="absolute inset-0 opacity-20"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle at 20% 30%, rgba(255,216,155,0.35) 0, transparent 45%), radial-gradient(circle at 80% 70%, rgba(255,122,162,0.32) 0, transparent 50%)',
+                }}
+              />
+            </div>
+
+            {/* 2. 藏在信封里的烫金信纸（翻盖后优雅向上抽出！） */}
+            <div
+              className="absolute left-[6%] right-[6%] top-[10%] bottom-[10%] rounded-xl border p-4 flex flex-col items-center text-center transition-all"
+              style={{
+                zIndex: isOpening ? 15 : 5,
+                background: 'linear-gradient(165deg, rgba(48, 28, 62, 0.98), rgba(26, 14, 38, 0.99))',
+                borderColor: 'rgba(255, 216, 155, 0.58)',
+                boxShadow: isOpening
+                  ? '0 -12px 42px rgba(255, 216, 155, 0.26), 0 12px 34px rgba(0,0,0,0.65)'
+                  : '0 4px 16px rgba(0,0,0,0.45)',
+                transform: isOpening ? 'translateY(-64%) scale(1.03)' : 'translateY(6%) scale(0.96)',
+                transitionDuration: '720ms',
+                transitionDelay: isOpening ? '340ms' : '0ms',
+                transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              {/* 信纸内烫金细框 */}
+              <div
+                className="w-full h-full rounded-lg border border-dashed px-3 py-2 flex flex-col items-center justify-center gap-1.5"
+                style={{ borderColor: 'rgba(255, 216, 155, 0.32)' }}
+              >
+                <SnakeStarCrest size={26} color={GOLD} />
+                <div className="font-display italic text-sm" style={{ color: '#fff4e2' }}>
+                  {gift.name ? `致 ${gift.name}：` : '祝你生日快乐：'}
+                </div>
+                <p
+                  className="text-[11px] leading-relaxed line-clamp-3 opacity-80"
+                  style={{ color: 'rgba(255, 238, 228, 0.85)' }}
+                >
+                  {gift.letter}
+                </p>
               </div>
-              <span className="text-[10px] tracking-[0.22em] -mt-0.5 font-semibold" style={{ color: '#fff4e4' }}>
-                启封
-              </span>
+            </div>
+
+            {/* 3. 信封前兜（左右折耳 + 底部三角折袋，盖住信纸下半截营造真实抽纸深度） */}
+            <svg
+              viewBox="0 0 400 265"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full rounded-2xl pointer-events-none"
+              style={{ zIndex: 20 }}
+            >
+              <defs>
+                <linearGradient id="envLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#3b1d4e" />
+                  <stop offset="100%" stopColor="#261135" />
+                </linearGradient>
+                <linearGradient id="envRight" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#371b4a" />
+                  <stop offset="100%" stopColor="#241033" />
+                </linearGradient>
+                <linearGradient id="envBottom" x1="50%" y1="0%" x2="50%" y2="100%">
+                  <stop offset="0%" stopColor="#462259" />
+                  <stop offset="100%" stopColor="#281238" />
+                </linearGradient>
+              </defs>
+              {/* 左折耳 */}
+              <polygon points="0,0 202,138 0,265" fill="url(#envLeft)" stroke="rgba(255,216,155,0.22)" strokeWidth="1" />
+              {/* 右折耳 */}
+              <polygon points="400,0 198,138 400,265" fill="url(#envRight)" stroke="rgba(255,216,155,0.22)" strokeWidth="1" />
+              {/* 底部前袋 */}
+              <polygon points="0,265 200,122 400,265" fill="url(#envBottom)" stroke="rgba(255,216,155,0.34)" strokeWidth="1.2" />
+            </svg>
+
+            {/* 4. 顶部 3D 可翻转三角封口盖 */}
+            <div
+              className="absolute top-0 left-0 right-0 h-[60%] origin-top transition-transform pointer-events-none"
+              style={{
+                zIndex: isOpening ? 10 : 30,
+                transformStyle: 'preserve-3d',
+                transform: isOpening ? 'rotateX(176deg)' : 'rotateX(0deg)',
+                transitionDuration: '620ms',
+                transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
+              }}
+            >
+              {/* 封盖正面（合上时朝外） */}
+              <svg
+                viewBox="0 0 400 160"
+                preserveAspectRatio="none"
+                className="absolute inset-0 w-full h-full"
+                style={{ backfaceVisibility: 'hidden', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,0.45))' }}
+              >
+                <defs>
+                  <linearGradient id="flapFront" x1="50%" y1="0%" x2="50%" y2="100%">
+                    <stop offset="0%" stopColor="#4f2764" />
+                    <stop offset="100%" stopColor="#351948" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M 4 0 L 396 0 L 210 144 Q 200 152 190 144 Z"
+                  fill="url(#flapFront)"
+                  stroke="rgba(255,216,155,0.52)"
+                  strokeWidth="1.4"
+                />
+              </svg>
+
+              {/* 封盖内衬（翻开后露出温暖香槟玫瑰内面） */}
+              <svg
+                viewBox="0 0 400 160"
+                preserveAspectRatio="none"
+                className="absolute inset-0 w-full h-full"
+                style={{ backfaceVisibility: 'hidden', transform: 'rotateX(180deg)' }}
+              >
+                <defs>
+                  <linearGradient id="flapInner" x1="50%" y1="0%" x2="50%" y2="100%">
+                    <stop offset="0%" stopColor="#3a1c4d" />
+                    <stop offset="100%" stopColor="#5b2d68" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M 4 0 L 396 0 L 210 144 Q 200 152 190 144 Z"
+                  fill="url(#flapInner)"
+                  stroke="rgba(255,216,155,0.4)"
+                  strokeWidth="1.2"
+                />
+              </svg>
+            </div>
+
+            {/* 5. 灵蛇衔星火漆印交互按钮（钉在封口尖端） */}
+            <div
+              className="absolute left-1/2 top-[54%] -translate-x-1/2 -translate-y-1/2"
+              style={{ zIndex: 40 }}
+            >
+              {/* 启封瞬间从火漆印散开的 12 颗星尘微光 */}
+              {isOpening &&
+                SEAL_SPARKS.map((sp, i) => (
+                  <span
+                    key={i}
+                    className="absolute left-1/2 top-1/2 rounded-full pointer-events-none"
+                    style={
+                      {
+                        width: `${sp.size}px`,
+                        height: `${sp.size}px`,
+                        background: sp.color,
+                        boxShadow: `0 0 10px ${sp.color}`,
+                        '--dx': `${sp.dx}px`,
+                        '--dy': `${sp.dy}px`,
+                        animation: 'seal-spark-burst 0.65s ease-out forwards',
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+
+              <button
+                type="button"
+                onClick={handleUnseal}
+                className="group relative w-24 h-24 rounded-full flex flex-col items-center justify-center transition-all duration-300 hover:scale-108 cursor-pointer"
+                style={{
+                  background: 'radial-gradient(circle at 35% 30%, #ff8fb1, #c93b64 72%, #8a1f42)',
+                  boxShadow: '0 0 34px rgba(255, 122, 162, 0.62), inset 0 2px 8px rgba(255,255,255,0.38)',
+                  border: '2px solid rgba(255, 216, 155, 0.78)',
+                  transform: isOpening ? 'scale(1.35)' : undefined,
+                  opacity: isOpening ? 0 : 1,
+                  pointerEvents: isOpening ? 'none' : 'auto',
+                }}
+              >
+                <div className="group-hover:scale-110 transition-transform">
+                  <SnakeStarCrest size={46} color="#fff5e4" />
+                </div>
+                <span className="text-[10px] tracking-[0.22em] -mt-0.5 font-semibold" style={{ color: '#fff4e4' }}>
+                  启封
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <p
+            className="text-xs tracking-[0.18em] text-center transition-opacity duration-300"
+            style={{ color: 'rgba(255,230,220,0.72)', opacity: isOpening ? 0 : 1 }}
+          >
+            {gift.from ? `来自 ${gift.from} 的灵蛇衔星信笺 · 点击火漆印启封` : '点击火漆印 · 拆开这份专属星光祝福'}
+          </p>
+        </div>
+      ) : (
+        /* 已拆封展开：高定双层烫金星光信笺 */
+        <div
+          className="letter-unfold-anim relative w-full max-w-md rounded-2xl p-3 border"
+          style={{
+            background: 'linear-gradient(155deg, rgba(38, 20, 52, 0.97), rgba(18, 10, 30, 0.98))',
+            borderColor: 'rgba(255, 216, 155, 0.52)',
+            boxShadow: '0 26px 74px rgba(0, 0, 0, 0.8), 0 0 48px rgba(255, 122, 162, 0.22)',
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* 内层精致烫金细线信纸边框 */}
+          <div
+            className="relative rounded-xl p-5 md:p-6 border space-y-5"
+            style={{
+              borderColor: 'rgba(255, 216, 155, 0.24)',
+              background:
+                'radial-gradient(circle at 50% 0%, rgba(255, 198, 138, 0.09), transparent 55%), radial-gradient(circle at 50% 100%, rgba(255, 122, 162, 0.08), transparent 50%)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+              style={{ color: 'rgba(255,255,255,0.5)' }}
+              aria-label="关闭"
+            >
+              <X size={16} />
             </button>
 
-            <p className="text-xs tracking-[0.18em]" style={{ color: 'rgba(255,230,220,0.68)' }}>
-              {gift.from ? `来自 ${gift.from} 的灵蛇衔星信笺 · 点击火漆印启封` : '灵蛇衔星印 · 点击火漆印拆开这份专属祝福'}
-            </p>
-          </div>
-        ) : (
-          /* 已拆封：贺卡正文 */
-          <div className="space-y-5 animate-in fade-in slide-in-from-top-4">
             <div className="text-center border-b pb-4" style={{ borderColor: 'rgba(255,216,155,0.18)' }}>
               <div className="flex justify-center mb-1.5">
                 <SnakeStarCrest size={34} color={GOLD} />
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] tracking-[0.25em] mb-2"
-                   style={{ background: 'rgba(255,122,162,0.16)', color: '#ffb8cc', border: '1px solid rgba(255,122,162,0.35)' }}>
+              <div
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] tracking-[0.24em] mb-2"
+                style={{ background: 'rgba(255,122,162,0.16)', color: '#ffb8cc', border: '1px solid rgba(255,122,162,0.35)' }}
+              >
                 <Heart size={11} />
                 <span>{gift.age ? `HAPPY ${formatOrdinalAge(gift.age).toUpperCase()} BIRTHDAY` : 'YEAR OF THE SNAKE · HAPPY BIRTHDAY'}</span>
               </div>
               <h3 className="font-display italic text-2xl" style={{ color: '#fff3e2' }}>
-                {gift.name ? `亲爱的 ${gift.name}：` : '祝你生日快乐：'}
+                {gift.name ? `致 ${gift.name}：` : '祝你生日快乐：'}
               </h3>
             </div>
 
             <div
-              className="text-sm md:text-[15px] leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto custom-scrollbar px-1"
-              style={{ color: 'rgba(255, 242, 232, 0.92)' }}
+              className="text-sm md:text-[15px] leading-[1.9] whitespace-pre-wrap max-h-64 overflow-y-auto custom-scrollbar px-1 tracking-wide"
+              style={{ color: 'rgba(255, 243, 234, 0.94)' }}
             >
               {gift.letter}
             </div>
 
             {gift.from && (
-              <div className="text-right text-xs tracking-[0.2em] pt-2" style={{ color: GOLD }}>
+              <div className="text-right text-xs tracking-[0.2em] pt-1" style={{ color: GOLD }}>
                 —— {gift.from}
               </div>
             )}
 
-            <div className="flex gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={onProceedToWish}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold tracking-[0.16em] transition-all hover:brightness-110 cursor-pointer"
-                style={{
-                  background: 'linear-gradient(135deg, rgba(255,122,162,0.32), rgba(255,216,155,0.28))',
-                  border: '1px solid rgba(255,216,155,0.6)',
-                  color: '#fff5e6',
-                }}
-              >
-                <Sparkles size={14} style={{ color: GOLD }} />
-                <span>写下我的生日愿望</span>
-              </button>
+            <div className="flex justify-center pt-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl text-xs border transition-colors cursor-pointer"
-                style={{ borderColor: 'rgba(255,255,255,0.16)', color: 'rgba(255,255,255,0.7)' }}
+                className="px-10 py-2 rounded-xl text-xs tracking-[0.2em] border transition-all hover:bg-white/10 cursor-pointer"
+                style={{ borderColor: 'rgba(255,216,155,0.35)', color: 'rgba(255,240,225,0.85)' }}
               >
                 收起
               </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -498,11 +724,7 @@ export const ShareGiftModal: React.FC<ShareGiftModalProps> = ({
           </button>
         </div>
 
-        <p className="text-xs leading-relaxed" style={{ color: 'rgba(255,235,225,0.62)' }}>
-          填写后可一键生成专属分享链接（纯前端编码，无需注册）。对方打开后将直接看到专属称呼、3D立体数字蜡烛，并在吹灭蜡烛后拆开你写的星光信笺。
-        </p>
-
-        {/* 寿星昵称 + 岁数（3D数字蜡烛） */}
+        {/* 寿星昵称 + 岁数 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
             <label className="block text-[11px] mb-1" style={{ color: 'rgba(255,230,210,0.72)' }}>
@@ -521,7 +743,7 @@ export const ShareGiftModal: React.FC<ShareGiftModalProps> = ({
 
           <div>
             <label className="block text-[11px] mb-1" style={{ color: 'rgba(255,230,210,0.72)' }}>
-              岁数（3D立体数字蜡烛，留空为7根经典蜡烛）
+              岁数
             </label>
             <input
               type="number"
@@ -582,12 +804,11 @@ export const ShareGiftModal: React.FC<ShareGiftModalProps> = ({
         <div className="space-y-3 text-xs">
           <div>
             <label className="block text-[11px] mb-1" style={{ color: 'rgba(255,230,210,0.72)' }}>
-              专属星光贺卡祝福信（吹灭蜡烛后弹出火漆印信封）
+              专属星光贺卡祝福信
             </label>
             <textarea
               rows={4}
               maxLength={600}
-              placeholder="写一段送给TA的蛇年生日祝福，比如：愿你巳巳如意、星光常伴…吹灭蜡烛后TA就能拆开阅读"
               value={letter}
               onChange={(e) => setLetter(e.target.value)}
               className="w-full rounded-xl p-3 border text-xs leading-relaxed outline-none resize-none"
@@ -597,12 +818,11 @@ export const ShareGiftModal: React.FC<ShareGiftModalProps> = ({
 
           <div>
             <label className="block text-[11px] mb-1" style={{ color: 'rgba(255,230,210,0.72)' }}>
-              你的署名（选填）
+              你的署名
             </label>
             <input
               type="text"
               maxLength={20}
-              placeholder="如：一直陪着你的阿明"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
               className="w-full rounded-xl px-3 py-2 border text-xs outline-none"
