@@ -144,29 +144,29 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
       `}</style>
 
       {stage !== 'opened' ? (
-        /* 未拆封 & 正在翻盖抽信纸：真实 3D 丝绒星光信封 */
+        /* 未拆封 & 正在翻盖抽信纸：真实 3D 丝绒星光信封（大气放大版） */
         <div
-          className="relative w-full max-w-md flex flex-col items-center gap-5 select-none"
+          className="relative w-full max-w-xl flex flex-col items-center gap-6 select-none"
           onClick={(e) => e.stopPropagation()}
         >
           {/* 顶部轻柔抬头与关闭按钮 */}
           <div className="w-full flex items-center justify-between px-1">
-            <span className="text-[11px] tracking-[0.32em] uppercase" style={{ color: 'rgba(255,216,155,0.78)' }}>
+            <span className="text-xs tracking-[0.34em] uppercase" style={{ color: 'rgba(255,216,155,0.82)' }}>
               A BIRTHDAY LETTER FOR YOU
             </span>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-              style={{ color: 'rgba(255,255,255,0.55)' }}
+              className="p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+              style={{ color: 'rgba(255,255,255,0.58)' }}
               aria-label="关闭"
             >
-              <X size={16} />
+              <X size={18} />
             </button>
           </div>
 
           <div
-            className="text-xl md:text-2xl font-display italic text-center transition-opacity duration-300"
+            className="text-2xl md:text-3xl font-display italic text-center transition-opacity duration-300"
             style={{ color: '#fff3e2', opacity: isOpening ? 0.45 : 1 }}
           >
             {gift.name ? `致 ${gift.name} 的生日信笺` : '一封专属生日信笺'}
@@ -174,8 +174,8 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
 
           {/* 真实 3D 翻盖信封容器 */}
           <div
-            className="relative w-full max-w-[390px] aspect-[16/10.6] mt-4 mb-2"
-            style={{ perspective: '1050px' }}
+            className="relative w-full max-w-[500px] aspect-[16/10.6] mt-4 mb-2"
+            style={{ perspective: '1200px' }}
           >
             {/* 1. 信封背板与暗红紫绒面内衬 */}
             <div
@@ -341,20 +341,20 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
               <button
                 type="button"
                 onClick={handleUnseal}
-                className="group relative w-24 h-24 rounded-full flex flex-col items-center justify-center transition-all duration-300 hover:scale-108 cursor-pointer"
+                className="group relative w-28 h-28 rounded-full flex flex-col items-center justify-center transition-all duration-300 hover:scale-108 cursor-pointer"
                 style={{
                   background: 'radial-gradient(circle at 35% 30%, #ff8fb1, #c93b64 72%, #8a1f42)',
-                  boxShadow: '0 0 34px rgba(255, 122, 162, 0.62), inset 0 2px 8px rgba(255,255,255,0.38)',
-                  border: '2px solid rgba(255, 216, 155, 0.78)',
+                  boxShadow: '0 0 38px rgba(255, 122, 162, 0.65), inset 0 2px 8px rgba(255,255,255,0.38)',
+                  border: '2px solid rgba(255, 216, 155, 0.8)',
                   transform: isOpening ? 'scale(1.35)' : undefined,
                   opacity: isOpening ? 0 : 1,
                   pointerEvents: isOpening ? 'none' : 'auto',
                 }}
               >
                 <div className="group-hover:scale-110 transition-transform">
-                  <SnakeStarCrest size={46} color="#fff5e4" />
+                  <SnakeStarCrest size={54} color="#fff5e4" />
                 </div>
-                <span className="text-[10px] tracking-[0.22em] -mt-0.5 font-semibold" style={{ color: '#fff4e4' }}>
+                <span className="text-xs tracking-[0.24em] -mt-0.5 font-semibold" style={{ color: '#fff4e4' }}>
                   启封
                 </span>
               </button>
@@ -362,77 +362,77 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
           </div>
 
           <p
-            className="text-xs tracking-[0.18em] text-center transition-opacity duration-300"
-            style={{ color: 'rgba(255,230,220,0.72)', opacity: isOpening ? 0 : 1 }}
+            className="text-sm tracking-[0.2em] text-center transition-opacity duration-300"
+            style={{ color: 'rgba(255,230,220,0.78)', opacity: isOpening ? 0 : 1 }}
           >
             {gift.from ? `来自 ${gift.from} 的灵蛇衔星信笺 · 点击火漆印启封` : '点击火漆印 · 拆开这份专属星光祝福'}
           </p>
         </div>
       ) : (
-        /* 已拆封展开：高定双层烫金星光信笺 */
+        /* 已拆封展开：大气宽幅高定双层烫金星光信笺 */
         <div
-          className="letter-unfold-anim relative w-full max-w-md rounded-2xl p-3 border"
+          className="letter-unfold-anim relative w-full max-w-xl rounded-3xl p-3.5 md:p-4 border"
           style={{
             background: 'linear-gradient(155deg, rgba(38, 20, 52, 0.97), rgba(18, 10, 30, 0.98))',
-            borderColor: 'rgba(255, 216, 155, 0.52)',
-            boxShadow: '0 26px 74px rgba(0, 0, 0, 0.8), 0 0 48px rgba(255, 122, 162, 0.22)',
+            borderColor: 'rgba(255, 216, 155, 0.56)',
+            boxShadow: '0 28px 80px rgba(0, 0, 0, 0.82), 0 0 54px rgba(255, 122, 162, 0.25)',
           }}
           onClick={(e) => e.stopPropagation()}
         >
           {/* 内层精致烫金细线信纸边框 */}
           <div
-            className="relative rounded-xl p-5 md:p-6 border space-y-5"
+            className="relative rounded-2xl p-6 sm:p-8 md:p-10 border space-y-6"
             style={{
-              borderColor: 'rgba(255, 216, 155, 0.24)',
+              borderColor: 'rgba(255, 216, 155, 0.28)',
               background:
-                'radial-gradient(circle at 50% 0%, rgba(255, 198, 138, 0.09), transparent 55%), radial-gradient(circle at 50% 100%, rgba(255, 122, 162, 0.08), transparent 50%)',
+                'radial-gradient(circle at 50% 0%, rgba(255, 198, 138, 0.1), transparent 55%), radial-gradient(circle at 50% 100%, rgba(255, 122, 162, 0.08), transparent 50%)',
             }}
           >
             <button
               type="button"
               onClick={onClose}
-              className="absolute top-3.5 right-3.5 p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-              style={{ color: 'rgba(255,255,255,0.5)' }}
+              className="absolute top-4 right-4 p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+              style={{ color: 'rgba(255,255,255,0.55)' }}
               aria-label="关闭"
             >
-              <X size={16} />
+              <X size={18} />
             </button>
 
-            <div className="text-center border-b pb-4" style={{ borderColor: 'rgba(255,216,155,0.18)' }}>
-              <div className="flex justify-center mb-1.5">
-                <SnakeStarCrest size={34} color={GOLD} />
+            <div className="text-center border-b pb-5" style={{ borderColor: 'rgba(255,216,155,0.2)' }}>
+              <div className="flex justify-center mb-2">
+                <SnakeStarCrest size={42} color={GOLD} />
               </div>
               <div
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] tracking-[0.24em] mb-2"
-                style={{ background: 'rgba(255,122,162,0.16)', color: '#ffb8cc', border: '1px solid rgba(255,122,162,0.35)' }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs tracking-[0.26em] mb-3"
+                style={{ background: 'rgba(255,122,162,0.16)', color: '#ffb8cc', border: '1px solid rgba(255,122,162,0.38)' }}
               >
-                <Heart size={11} />
+                <Heart size={12} />
                 <span>{gift.age ? `HAPPY ${formatOrdinalAge(gift.age).toUpperCase()} BIRTHDAY` : 'ZODIAC SNAKE · HAPPY BIRTHDAY'}</span>
               </div>
-              <h3 className="font-display italic text-2xl" style={{ color: '#fff3e2' }}>
+              <h3 className="font-display italic text-2xl sm:text-3xl md:text-[32px]" style={{ color: '#fff3e2' }}>
                 {gift.name ? `致 ${gift.name}：` : '祝你生日快乐：'}
               </h3>
             </div>
 
             <div
-              className="text-sm md:text-[15px] leading-[1.9] whitespace-pre-wrap max-h-64 overflow-y-auto custom-scrollbar px-1 tracking-wide"
-              style={{ color: 'rgba(255, 243, 234, 0.94)' }}
+              className="text-base sm:text-[17px] md:text-lg leading-[2.05] whitespace-pre-wrap max-h-80 overflow-y-auto custom-scrollbar px-1.5 tracking-wide"
+              style={{ color: 'rgba(255, 244, 236, 0.96)' }}
             >
               {gift.letter}
             </div>
 
             {gift.from && (
-              <div className="text-right text-xs tracking-[0.2em] pt-1" style={{ color: GOLD }}>
+              <div className="text-right text-sm sm:text-base tracking-[0.22em] pt-2" style={{ color: GOLD }}>
                 —— {gift.from}
               </div>
             )}
 
-            <div className="flex justify-center pt-2">
+            <div className="flex justify-center pt-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-10 py-2 rounded-xl text-xs tracking-[0.2em] border transition-all hover:bg-white/10 cursor-pointer"
-                style={{ borderColor: 'rgba(255,216,155,0.35)', color: 'rgba(255,240,225,0.85)' }}
+                className="px-12 py-2.5 rounded-xl text-sm tracking-[0.22em] border transition-all hover:bg-white/10 cursor-pointer"
+                style={{ borderColor: 'rgba(255,216,155,0.42)', color: 'rgba(255,242,228,0.9)' }}
               >
                 收起
               </button>

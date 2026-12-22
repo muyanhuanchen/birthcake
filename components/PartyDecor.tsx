@@ -350,7 +350,7 @@ const GIFT_BOXES: GiftBoxSpec[] = [
     boxColor: '#56245e',
     lidColor: '#662c6e',
     ribbonColor: '#f5cf86',
-    surprise: '🍜 拆开礼盒：获得「全年快乐干饭券」· 以后一起吃更多好吃的，怎么吃都不长胖 ✨',
+    surprise: '🍜 拆出「全年干饭不胖券」· 奶茶火锅烤肉随便点，热量自动转移给空气 ✨',
   },
   {
     id: 'g-l2',
@@ -360,7 +360,7 @@ const GIFT_BOXES: GiftBoxSpec[] = [
     boxColor: '#c96288',
     lidColor: '#d97298',
     ribbonColor: '#fff2dc',
-    surprise: '🏔️ 拆开礼盒：获得「说走就走看风景通行证」· 下一站一起去更美的地方看世界 ✨',
+    surprise: '🏔️ 拆出「环游风景通行证」· 下一站去雪山、海边或游乐场，好天气已提前预约 ✨',
   },
   {
     id: 'g-l3',
@@ -370,7 +370,7 @@ const GIFT_BOXES: GiftBoxSpec[] = [
     boxColor: '#f0dac2',
     lidColor: '#f8e6d2',
     ribbonColor: '#e26a95',
-    surprise: '📷 拆开礼盒：获得「摄影师技术升级承诺」· 保证以后给你越拍越好看，绝不再翻车 ✨',
+    surprise: '📷 拆出「专属摄影升级券」· 摄影师郑重承诺：以后构图拉满，绝不再把你拍翻车 ✨',
   },
 
   // 右前丝绒礼盒组
@@ -382,7 +382,7 @@ const GIFT_BOXES: GiftBoxSpec[] = [
     boxColor: '#b9537b',
     lidColor: '#cb628c',
     ribbonColor: '#f7d58e',
-    surprise: '🌬️ 拆开礼盒：获得「自在如风自由卡」· 愿所有烦恼自动清零，永远轻松明媚 ✨',
+    surprise: '🛌 拆出「周末自然醒特权卡」· 睡到阳光晒进被窝，远离早八与吵闹闹钟 ✨',
   },
   {
     id: 'g-r2',
@@ -392,7 +392,7 @@ const GIFT_BOXES: GiftBoxSpec[] = [
     boxColor: '#4c2156',
     lidColor: '#5c2a68',
     ribbonColor: '#f8d898',
-    surprise: '🍀 拆开礼盒：获得「灵蛇守护好运 Buff」· 本命灵蛇加持，新岁巳巳如意、万事胜意 ✨',
+    surprise: '🎟️ 拆出「本命灵蛇护身符」· 逢凶化吉、福禄安康，十二生肖灵蛇全天候守护 ✨',
   },
 
   // 侧后平衡礼盒（其中香槟白盒藏着「隐藏烟花加场」惊喜彩蛋！）
@@ -404,7 +404,7 @@ const GIFT_BOXES: GiftBoxSpec[] = [
     boxColor: '#7a4888',
     lidColor: '#8d589c',
     ribbonColor: '#f6d48c',
-    surprise: '⭐ 拆开礼盒：获得「明媚如初闪耀徽章」· 愿你一直按自己的节奏自由发光 ✨',
+    surprise: '🌈 拆出「晴天制造机凭证」· 哪怕偶尔遇见雨天，伞下也总有热腾腾的好运等你 ✨',
   },
   {
     id: 'g-br',
@@ -414,7 +414,7 @@ const GIFT_BOXES: GiftBoxSpec[] = [
     boxColor: '#eed8c0',
     lidColor: '#f6e4cf',
     ribbonColor: '#d9638e',
-    surprise: '🎆 拆出隐藏款礼盒！触发「专属星光烟花加场」· 祝你新的一岁灿烂盛放 ✨',
+    surprise: '🎆 拆出「专属烟花加场券」· 漫天流光星火已为你即刻绽放 ✨',
     triggersFirework: true,
   },
 ];

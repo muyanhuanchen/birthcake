@@ -203,18 +203,24 @@ const UIOverlay: React.FC<Props> = ({
   return (
     <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-5 md:p-8">
 
-      {/* 吹灭蜡烛后的许愿祝福横幅 */}
+      {/* 吹灭蜡烛 / 逗小萌蛇 / 拆礼盒的醒目星光祝福横幅 */}
       {wishBannerVisible && (
-        <div className="fixed top-7 left-1/2 -translate-x-1/2 z-30 pointer-events-none animate-in fade-in slide-in-from-top-4">
+        <div className="fixed top-9 left-1/2 -translate-x-1/2 z-40 pointer-events-none max-w-[92vw] animate-in fade-in slide-in-from-top-4">
           <div
-            className="px-6 py-2.5 rounded-full backdrop-blur-xl border text-center shadow-2xl"
+            className="px-7 sm:px-9 py-3.5 sm:py-4 rounded-2xl backdrop-blur-xl border text-center"
             style={{
-              background: 'rgba(26, 14, 38, 0.85)',
-              borderColor: 'rgba(255, 198, 148, 0.55)',
-              boxShadow: '0 0 32px rgba(255, 122, 162, 0.35)',
+              background: 'linear-gradient(135deg, rgba(46, 20, 62, 0.94), rgba(24, 12, 38, 0.95))',
+              borderColor: 'rgba(255, 216, 155, 0.78)',
+              boxShadow: '0 14px 48px rgba(0, 0, 0, 0.68), 0 0 42px rgba(255, 142, 184, 0.48), inset 0 1px 0 rgba(255, 244, 224, 0.25)',
             }}
           >
-            <div className="text-xs md:text-sm font-medium tracking-[0.22em]" style={{ color: '#fff3e2' }}>
+            <div
+              className="text-sm sm:text-base md:text-lg font-semibold tracking-[0.14em] leading-relaxed"
+              style={{
+                color: '#fff8ec',
+                textShadow: '0 0 14px rgba(255, 210, 148, 0.45)',
+              }}
+            >
               {bannerText || '✨ 烛光已熄，烟花为你绽放 · 愿所有美好如期而至 ✨'}
             </div>
           </div>

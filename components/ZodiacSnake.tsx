@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAKE_TIERS, CAKE_TOP_Y } from '../constants';
 import { AppMode, AudioData, Gesture, HandData } from '../types';
-import { getSnakeFaceTexture } from '../lib/patisserieTextures';
+import { getSnakeFaceTexture, getStrawberryTextures } from '../lib/patisserieTextures';
 
 interface Props {
   mode: AppMode;
@@ -13,7 +13,7 @@ interface Props {
   onCuteSnakeTap?: (blessing: string) => void;
 }
 
-type AccessoryType = 'crown' | 'bow' | 'partyHat' | 'starClip' | 'cherry';
+type AccessoryType = 'crown' | 'bow' | 'partyHat' | 'starClip' | 'strawberry';
 
 interface CuteSnakeSpec {
   id: string;
@@ -43,7 +43,7 @@ const CUTE_SNAKES: CuteSnakeSpec[] = [
     accentColor: '#ff8fb8',
     accessory: 'crown',
     phase: 0.0,
-    blessing: '👑 皇冠小萌蛇送祝福：愿你新的一岁被偏爱、被温柔围绕 ✨',
+    blessing: '👑 皇冠小萌蛇鞠躬：今日加冕大寿星，祝你底气十足、走到哪都熠熠生辉 ✨',
   },
   {
     id: 'ribbon',
@@ -57,7 +57,7 @@ const CUTE_SNAKES: CuteSnakeSpec[] = [
     accentColor: '#ff96b6',
     accessory: 'bow',
     phase: 1.4,
-    blessing: '🎀 蝴蝶结小萌蛇送祝福：愿你巳巳如意、每天都甜甜蜜蜜 ✨',
+    blessing: '🎀 蝴蝶结小萌蛇歪头：系好今天的好心情，愿你每天醒来都有小雀跃 ✨',
   },
   {
     id: 'party',
@@ -71,7 +71,7 @@ const CUTE_SNAKES: CuteSnakeSpec[] = [
     accentColor: '#ff9ec4',
     accessory: 'partyHat',
     phase: 2.7,
-    blessing: '🎉 派对帽小萌蛇送祝福：愿欢笑与惊喜常伴你左右 ✨',
+    blessing: '🎉 派对帽小萌蛇蹦跶：叮咚！今日限定生日派对开场，今天只许大笑不许皱眉 ✨',
   },
   {
     id: 'star',
@@ -85,10 +85,10 @@ const CUTE_SNAKES: CuteSnakeSpec[] = [
     accentColor: '#ff9ebb',
     accessory: 'starClip',
     phase: 4.1,
-    blessing: '⭐ 星星小萌蛇送祝福：愿你永远自由闪耀、心想事成 ✨',
+    blessing: '⭐ 星星小萌蛇眨眼：戴上幸运星发卡，考试、抽卡、抢票统统欧气爆棚 ✨',
   },
   {
-    id: 'cherry',
+    id: 'strawberry',
     position: [-3.42, CAKE_TIERS[0].yTop + 0.04, -3.02], // 底层左后阳台
     scale: 1.44,
     bodyColor: '#ffd2e4',
@@ -97,9 +97,9 @@ const CUTE_SNAKES: CuteSnakeSpec[] = [
     collarColor: '#ace8c2',
     blushColor: '#ff6998',
     accentColor: '#ff87ad',
-    accessory: 'cherry',
+    accessory: 'strawberry',
     phase: 5.3,
-    blessing: '🍒 樱桃小萌蛇送祝福：愿你岁岁常欢愉、年年皆胜意 ✨',
+    blessing: '🍓 草莓小萌蛇探头：送你一颗超甜大草莓，祝你把平淡日常嚼出甜味来 ✨',
   },
 ];
 
@@ -276,7 +276,28 @@ function createMiniHeartGeometry(): THREE.ExtrudeGeometry {
   return geo;
 }
 
-const CuteAccessory: React.FC<{ type: AccessoryType; starGeo: THREE.BufferGeometry }> = ({ type, starGeo }) => {
+/** 草莓小萌蛇头顶的饱满 Q 版立体草莓几何（v=0 果蒂肩部, v=1 草莓尖） */
+function createCuteStrawberryHeadGeometry(): THREE.LatheGeometry {
+  const pts: THREE.Vector2[] = [
+    new THREE.Vector2(0.001, -0.055),
+    new THREE.Vector2(0.052, -0.052),
+    new THREE.Vector2(0.088, -0.032),
+    new THREE.Vector2(0.098, 0.0),
+    new THREE.Vector2(0.088, 0.042),
+    new THREE.Vector2(0.062, 0.082),
+    new THREE.Vector2(0.028, 0.114),
+    new THREE.Vector2(0.001, 0.125),
+  ];
+  return new THREE.LatheGeometry(pts, 24);
+}
+
+const CuteAccessory: React.FC<{
+  type: AccessoryType;
+  starGeo: THREE.BufferGeometry;
+  strawberryGeo: THREE.BufferGeometry;
+  strawberryMap: THREE.CanvasTexture;
+  strawberryBump: THREE.CanvasTexture;
+}> = ({ type, starGeo, strawberryGeo, strawberryMap, strawberryBump }) => {
   switch (type) {
     case 'crown':
       return (
@@ -383,32 +404,41 @@ const CuteAccessory: React.FC<{ type: AccessoryType; starGeo: THREE.BufferGeomet
         </group>
       );
 
-    case 'cherry':
+    case 'strawberry':
       return (
-        <group position={[0.01, 0.255, 0.02]}>
-          <mesh position={[-0.048, 0.005, 0.025]}>
-            <sphereGeometry args={[0.06, 16, 16]} />
-            <meshPhysicalMaterial color="#e82b56" roughness={0.12} clearcoat={1.0} clearcoatRoughness={0.05} envMapIntensity={1.9} />
+        <group position={[0.01, 0.275, 0.025]} rotation={[0.14, 0.12, -0.14]}>
+          {/* 晶透红润带金色小籽的立体大草莓（倒立饱满水滴坐于头顶，绿萼朝上更俏皮） */}
+          <mesh geometry={strawberryGeo} rotation={[Math.PI, 0, 0]} position={[0, 0.035, 0]}>
+            <meshPhysicalMaterial
+              map={strawberryMap}
+              bumpMap={strawberryBump}
+              bumpScale={0.012}
+              roughness={0.18}
+              metalness={0.02}
+              clearcoat={1.0}
+              clearcoatRoughness={0.06}
+              envMapIntensity={1.85}
+            />
           </mesh>
-          <mesh position={[0.052, -0.006, -0.008]}>
-            <sphereGeometry args={[0.056, 16, 16]} />
-            <meshPhysicalMaterial color="#f23b66" roughness={0.12} clearcoat={1.0} clearcoatRoughness={0.05} envMapIntensity={1.9} />
-          </mesh>
-          <mesh position={[-0.02, 0.075, 0.015]} rotation={[0, 0, -0.32]}>
-            <cylinderGeometry args={[0.008, 0.009, 0.11, 8]} />
-            <meshStandardMaterial color="#58b976" roughness={0.42} />
-          </mesh>
-          <mesh position={[0.026, 0.07, -0.002]} rotation={[0, 0, 0.34]}>
-            <cylinderGeometry args={[0.008, 0.009, 0.115, 8]} />
-            <meshStandardMaterial color="#58b976" roughness={0.42} />
-          </mesh>
-          <mesh position={[0.05, 0.125, 0.005]} rotation={[0.1, 0, -0.62]} scale={[0.062, 0.026, 0.018]}>
-            <sphereGeometry args={[1, 10, 8]} />
-            <meshStandardMaterial color="#6cd48c" roughness={0.38} />
-          </mesh>
-          <mesh position={[-0.045, 0.12, 0.012]} rotation={[-0.1, 0, 0.52]} scale={[0.048, 0.022, 0.016]}>
-            <sphereGeometry args={[1, 10, 8]} />
-            <meshStandardMaterial color="#7ce09b" roughness={0.38} />
+          {/* 5 片舒展嫩绿草莓萼叶 */}
+          {[0, 1, 2, 3, 4].map((k) => {
+            const a = (k / 5) * Math.PI * 2;
+            return (
+              <mesh
+                key={k}
+                position={[Math.cos(a) * 0.052, 0.095, Math.sin(a) * 0.052]}
+                rotation={[0.35, -a, 0]}
+                scale={[0.048, 0.014, 0.028]}
+              >
+                <sphereGeometry args={[1, 10, 8]} />
+                <meshStandardMaterial color="#4da84c" roughness={0.44} />
+              </mesh>
+            );
+          })}
+          {/* 顶部弯弯小绿果梗 */}
+          <mesh position={[0, 0.125, 0]} rotation={[0.15, 0, -0.18]}>
+            <cylinderGeometry args={[0.008, 0.011, 0.055, 8]} />
+            <meshStandardMaterial color="#5bc258" roughness={0.45} />
           </mesh>
         </group>
       );
@@ -455,7 +485,9 @@ const ZodiacSnake: React.FC<Props> = ({
   const headGeo = useMemo(() => createMochiHeadGeometry(), []);
   const { geometry: bodyGeo, tailTip } = useMemo(() => createPlushSnakeBodyGeometry(), []);
   const starGeo = useMemo(() => createCuteStarGeometry(), []);
+  const strawberryGeo = useMemo(() => createCuteStrawberryHeadGeometry(), []);
   const heartGeo = useMemo(() => createMiniHeartGeometry(), []);
+  const { map: strawberryMap, bumpMap: strawberryBump } = useMemo(() => getStrawberryTextures(), []);
 
   // 为每只小萌蛇缓存独立的高清喷绘脸部贴图
   const faceTextures = useMemo(
@@ -471,9 +503,10 @@ const ZodiacSnake: React.FC<Props> = ({
       headGeo.dispose();
       bodyGeo.dispose();
       starGeo.dispose();
+      strawberryGeo.dispose();
       heartGeo.dispose();
     };
-  }, [headGeo, bodyGeo, starGeo, heartGeo]);
+  }, [headGeo, bodyGeo, starGeo, strawberryGeo, heartGeo]);
 
   const groupRefs = useRef<(THREE.Group | null)[]>([]);
   const headRefs = useRef<(THREE.Group | null)[]>([]);
@@ -713,7 +746,13 @@ const ZodiacSnake: React.FC<Props> = ({
               </mesh>
 
               {/* 专属精致可爱头饰 */}
-              <CuteAccessory type={snake.accessory} starGeo={starGeo} />
+              <CuteAccessory
+                type={snake.accessory}
+                starGeo={starGeo}
+                strawberryGeo={strawberryGeo}
+                strawberryMap={strawberryMap}
+                strawberryBump={strawberryBump}
+              />
             </group>
 
             {/* 点击小萌蛇时蹦出的立体粉嫩小爱心 */}
