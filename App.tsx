@@ -4,7 +4,7 @@ import Experience from './components/Experience';
 import UIOverlay from './components/UIOverlay';
 import HandController from './components/HandController';
 import AudioHandler, { BUILTIN_MUSICBOX_URL } from './components/AudioHandler';
-import IntroOverlay from './components/IntroOverlay';
+import CinematicTitleOverlay, { CinematicPhase } from './components/CinematicTitleOverlay';
 import BlessingMeteors from './components/BlessingMeteors';
 import {
   LetterCardModal,
@@ -308,9 +308,38 @@ const App: React.FC = () => {
   }, [localPhotos, removedDefaults, localCaptions, userImages]);
 
   const [handTrackingEnabled, setHandTrackingEnabled] = useState(false);
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+  const [introPhase, setIntroPhase] = useState<CinematicPhase>('opening');
+  const [introRunId, setIntroRunId] = useState(0);
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [experienceKey, setExperienceKey] = useState(0);
+
+  const handleSkipIntro = useCallback(() => {
+    setIntroPhase('done');
+    setShowIntro(false);
+    setSoundBlocked(false);
+  }, []);
+
+  const handleIntroPhaseChange = useCallback((phase: CinematicPhase) => {
+    setIntroPhase(phase);
+    if (phase === 'done') {
+      setShowIntro(false);
+    }
+  }, []);
+
+  const handleReplayIntro = useCallback(() => {
+    setMode(AppMode.CAKE);
+    setCandlesLit(true);
+    setShowLetterModal(false);
+    setShowWishModal(false);
+    setShowShareModal(false);
+    setIntroPhase('opening');
+    setIntroRunId((n) => n + 1);
+    setShowIntro(true);
+  }, []);
 
   // 音频状态：优先自动加载本地 `音乐/` 文件夹中的曲目，不存在时回退至内置八音盒
   const [defaultAudio, setDefaultAudio] = useState<{ url: string; name: string }>({
@@ -499,50 +528,57 @@ const App: React.FC = () => {
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
     >
-      <UIOverlay
-        mode={mode}
-        setMode={setMode}
-        gesture={handData.gesture}
-        isPlaying={isPlaying}
-        setIsPlaying={setIsPlaying}
-        handData={handData}
-        config={config}
-        setConfig={setConfig}
-        onImageUpload={handleImageUpload}
-        galleryImages={galleryImages}
-        onRemoveImage={handleRemoveImage}
-        onUpdateImageCaption={handleUpdateImageCaption}
-        audioName={audioName}
-        isCustomAudio={Boolean(audioUrl) && audioUrl !== defaultAudio.url}
-        onAudioUpload={handleAudioUpload}
-        onResetAudio={handleResetAudio}
-        handTrackingEnabled={handTrackingEnabled}
-        onToggleHandTracking={() => {
-          const next = !handTrackingEnabled;
-          setHandTrackingEnabled(next);
-          if (!next) {
-            setHandData({ x: 0.5, y: 0.5, gesture: Gesture.IDLE, isPresent: false });
-          }
-        }}
-        candlesLit={candlesLit}
-        onToggleCandles={handleToggleCandles}
-        wishBannerVisible={wishBannerVisible}
-        bannerText={bannerText}
-        giftConfig={giftConfig}
-        isRecipientView={isRecipientView}
-        onUpdateGiftConfig={handleUpdateGiftConfig}
-        micActive={micActive}
-        micError={micError}
-        blowStrength={blowStrength}
-        blowProgress={blowProgress}
-        onToggleMic={handleToggleMic}
-        wishCount={wishes.length}
-        hasOpenedLetter={hasOpenedLetter}
-        onOpenWishModal={() => setShowWishModal(true)}
-        onOpenLetterModal={() => setShowLetterModal(true)}
-        onOpenShareModal={() => setShowShareModal(true)}
-        onLaunchFireworks={() => setFireworkTrigger((t) => t + 1)}
-      />
+      <div
+        className={`absolute inset-0 z-20 pointer-events-none transition-opacity duration-700 ${
+          showIntro ? 'opacity-0 invisible' : 'opacity-100 visible'
+        }`}
+      >
+        <UIOverlay
+          mode={mode}
+          setMode={setMode}
+          gesture={handData.gesture}
+          isPlaying={isPlaying}
+          setIsPlaying={setIsPlaying}
+          handData={handData}
+          config={config}
+          setConfig={setConfig}
+          onImageUpload={handleImageUpload}
+          galleryImages={galleryImages}
+          onRemoveImage={handleRemoveImage}
+          onUpdateImageCaption={handleUpdateImageCaption}
+          audioName={audioName}
+          isCustomAudio={Boolean(audioUrl) && audioUrl !== defaultAudio.url}
+          onAudioUpload={handleAudioUpload}
+          onResetAudio={handleResetAudio}
+          handTrackingEnabled={handTrackingEnabled}
+          onToggleHandTracking={() => {
+            const next = !handTrackingEnabled;
+            setHandTrackingEnabled(next);
+            if (!next) {
+              setHandData({ x: 0.5, y: 0.5, gesture: Gesture.IDLE, isPresent: false });
+            }
+          }}
+          candlesLit={candlesLit}
+          onToggleCandles={handleToggleCandles}
+          wishBannerVisible={wishBannerVisible}
+          bannerText={bannerText}
+          giftConfig={giftConfig}
+          isRecipientView={isRecipientView}
+          onUpdateGiftConfig={handleUpdateGiftConfig}
+          micActive={micActive}
+          micError={micError}
+          blowStrength={blowStrength}
+          blowProgress={blowProgress}
+          onToggleMic={handleToggleMic}
+          wishCount={wishes.length}
+          hasOpenedLetter={hasOpenedLetter}
+          onOpenWishModal={() => setShowWishModal(true)}
+          onOpenLetterModal={() => setShowLetterModal(true)}
+          onOpenShareModal={() => setShowShareModal(true)}
+          onLaunchFireworks={() => setFireworkTrigger((t) => t + 1)}
+          onReplayIntro={handleReplayIntro}
+        />
+      </div>
 
       {/* A+B 结合：动态随机配对的星光「流星衔语」祝福弹幕 */}
       <BlessingMeteors
@@ -635,17 +671,24 @@ const App: React.FC = () => {
           onSelectWish={setSelectedWish}
           onCuteSnakeTap={handleCuteSnakeTap}
           onGiftBoxTap={handleGiftBoxTap}
+          introActive={showIntro}
+          introRunId={introRunId}
+          onIntroPhaseChange={handleIntroPhaseChange}
+          onIntroFireworks={() => setFireworkTrigger((t) => t + 1)}
         />
       </Suspense>
 
-      {showIntro && (
-        <IntroOverlay
-          onFinished={() => setShowIntro(false)}
-          soundBlocked={soundBlocked}
-          recipientName={giftConfig?.name}
-          age={giftConfig?.age}
-        />
-      )}
+      <CinematicTitleOverlay
+        active={showIntro}
+        phase={introPhase}
+        soundBlocked={soundBlocked}
+        recipientName={giftConfig?.name}
+        onUnlockSound={() => {
+          setSoundBlocked(false);
+          setIsPlaying(true);
+        }}
+        onSkip={handleSkipIntro}
+      />
     </div>
   );
 };

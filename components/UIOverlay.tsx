@@ -97,6 +97,7 @@ interface Props {
   onOpenLetterModal: () => void;
   onOpenShareModal: () => void;
   onLaunchFireworks: () => void;
+  onReplayIntro?: () => void;
 }
 
 const UIOverlay: React.FC<Props> = ({
@@ -136,6 +137,7 @@ const UIOverlay: React.FC<Props> = ({
   onOpenLetterModal,
   onOpenShareModal,
   onLaunchFireworks,
+  onReplayIntro,
 }) => {
   const [showSettings, setShowSettings] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
@@ -752,6 +754,24 @@ const UIOverlay: React.FC<Props> = ({
                   星光漂浮
                 </button>
               </div>
+              {onReplayIntro && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSettings(false);
+                    onReplayIntro();
+                  }}
+                  className="w-full py-2 rounded-xl text-xs border transition-all flex items-center justify-center gap-1.5 hover:brightness-115 cursor-pointer"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(132, 212, 255, 0.14), rgba(255, 216, 155, 0.16))',
+                    borderColor: 'rgba(255, 216, 155, 0.45)',
+                    color: '#fff2dc',
+                  }}
+                >
+                  <Sparkles size={13} style={{ color: gold }} />
+                  <span>重播「鎏金星河」开场大片</span>
+                </button>
+              )}
             </div>
 
             {/* Particles */}

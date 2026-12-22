@@ -28,6 +28,10 @@ interface Props {
   wishTrigger: number;
   candleMode?: CakeCandleMode;
   onToggleCandles: () => void;
+  /** 开场粒子喷泉螺旋汇聚进度 ref（0..1，互动常态恒为 1） */
+  introAssembleRef?: React.MutableRefObject<number>;
+  /** 开场蜡烛点亮显形进度 ref（0..1，互动常态恒为 1） */
+  introCandlesRevealRef?: React.MutableRefObject<number>;
 }
 
 const WISH_SPARK_COUNT = 220;
@@ -77,10 +81,12 @@ const CAKE_VERTEX_SHADER = /* glsl */ `
   uniform float uShatter;
   uniform float uPixelRatio;
   uniform float uDensityComp;
+  uniform float uAssemble;
 
   varying vec3 vColor;
   varying float vAlpha;
   varying float vSparkle;
+  varying float vIridescence;
 
   void main() {
     float breathing = 1.0 + 0.0085 * sin(uTime * 1.3);
@@ -90,6 +96,30 @@ const CAKE_VERTEX_SHADER = /* glsl */ `
     // 轻微微粒呼吸浮沉（与开场星尘呼应）
     float pulse = sin(uTime * 2.4 + aPhase);
     cakeP.y += pulse * (aKind >= 1.5 ? 0.018 : 0.038);
+
+    float assembleVis = 1.0;
+    // 开场电影级「星河光流喷泉 → 逐层螺旋织成蛋糕」演出（uAssemble: 0 -> 1）
+    if (uAssemble < 0.999) {
+      // 按高度从底层到顶层依次汇聚，并带自然粒子随机延迟
+      float hNorm = clamp((position.y - (-5.2)) / 8.3, 0.0, 1.0);
+      float delay = hNorm * 0.34 + fract(aPhase * 1.73) * 0.22;
+      float p = clamp((uAssemble - delay) / 0.44, 0.0, 1.0);
+      float easeP = p * p * (3.0 - 2.0 * p);
+
+      // 喷泉伞形弧线：先从星河中心高速喷涌向上并沿 6 条旋臂向外抛洒，再螺旋回卷落位成蛋糕
+      float fountainArc = sin(p * 3.14159265);
+      float armId = floor(fract(aPhase * 3.17) * 6.0);
+      float armAngle = armId * 1.0471975 + aPhase * 0.28;
+      float swirl = (1.0 - easeP) * (4.6 + hNorm * 2.4);
+      float theta = armAngle + swirl;
+
+      float spreadR = mix(0.35 + fract(aPhase * 5.3) * 1.4, 9.6 + fract(aPhase * 2.1) * 4.2, pow(fountainArc, 0.72));
+      float fountainY = mix(-5.15, position.y + 3.2 + fountainArc * 3.4, pow(p, 0.65));
+
+      vec3 fountainPos = vec3(cos(theta) * spreadR, fountainY, sin(theta) * spreadR);
+      cakeP = mix(fountainPos, cakeP, easeP * easeP);
+      assembleVis = smoothstep(0.0, 0.14, p) * smoothstep(0.0, 0.08, uAssemble);
+    }
 
     vec3 floatP = aFloatPos;
     floatP.y += sin(uTime * 0.9 + aPhase) * 0.35;
@@ -108,18 +138,27 @@ const CAKE_VERTEX_SHADER = /* glsl */ `
     // 前后景深明暗层次（前景更璀璨、背侧更朦胧）
     float depthFade = clamp(0.88 + (mvPosition.z + 22.0) * 0.045, 0.34, 1.22);
 
-    // 细腻的碎钻星光闪烁 + 音乐律动脉冲
+    // 细腻的碎钻星光闪烁 + 音乐律动脉冲（汇聚瞬间额外提亮成星瀑）
     float tw = 0.68 + 0.32 * sin(uTime * aSpeed + aPhase);
-    float glint = pow(max(0.0, sin(uTime * (aSpeed * 0.72) + aPhase * 1.7)), 10.0);
+    float glint = pow(max(0.0, sin(uTime * (aSpeed * 0.72) + aPhase * 1.7)), 9.0);
     float beatBoost = 1.0 + uBeat * (aKind > 2.5 ? 0.85 : 0.42);
+    float fountainBoost = (1.0 - uAssemble) * 0.45;
 
     float dist = max(4.0, -mvPosition.z);
-    float sizePx = aSize * uPixelRatio * (275.0 / dist) * (0.9 + tw * 0.24 + glint * 0.65) * (1.0 + uBeat * 0.25);
-    gl_PointSize = clamp(sizePx, 1.15, 22.0);
+    float sizePx = aSize * uPixelRatio * (278.0 / dist) * (0.92 + tw * 0.24 + glint * 0.85 + fountainBoost) * (1.0 + uBeat * 0.25);
+    gl_PointSize = clamp(sizePx, 1.15, 25.0);
 
-    vColor = aColor * (1.08 + glint * 0.72 + uBeat * 0.24);
-    vAlpha = clamp(aAlpha * uDensityComp * tw * depthFade * beatBoost, 0.0, 1.0);
+    // 极少量高光钻点带轻微冰蓝/淡紫/玫瑰七彩火彩
+    float iridSeed = fract(aPhase * 7.31);
+    vec3 fireTint = iridSeed < 0.33
+      ? vec3(0.76, 0.93, 1.0)
+      : (iridSeed < 0.66 ? vec3(1.0, 0.78, 0.94) : vec3(1.0, 0.92, 0.72));
+    vec3 baseCol = mix(aColor, fireTint, glint * 0.55);
+
+    vColor = baseCol * (1.1 + glint * 0.82 + uBeat * 0.24 + fountainBoost * 0.55);
+    vAlpha = clamp(aAlpha * uDensityComp * tw * depthFade * beatBoost * assembleVis, 0.0, 1.0);
     vSparkle = glint;
+    vIridescence = iridSeed;
   }
 `;
 
@@ -127,6 +166,7 @@ const CAKE_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vColor;
   varying float vAlpha;
   varying float vSparkle;
+  varying float vIridescence;
 
   void main() {
     vec2 uv = gl_PointCoord - 0.5;
@@ -135,15 +175,19 @@ const CAKE_FRAGMENT_SHADER = /* glsl */ `
 
     // 柔和圆核 + 锐利中心钻点
     float core = exp(-d * d * 28.0);
-    float halo = exp(-d * d * 7.5) * 0.52;
+    float halo = exp(-d * d * 7.2) * 0.54;
 
-    // 偶发高光粒子呈现轻微四角钻芒
+    // 高光碎钻呈现十字 + 45° 斜向八芒钻星火彩
     float ax = abs(uv.x);
     float ay = abs(uv.y);
-    float starRay = (exp(-ax * 18.0) * exp(-ay * 3.8) + exp(-ay * 18.0) * exp(-ax * 3.8)) * 0.45 * vSparkle;
+    float diag1 = abs(uv.x + uv.y) * 0.7071;
+    float diag2 = abs(uv.x - uv.y) * 0.7071;
+    float mainStar = (exp(-ax * 19.0) * exp(-ay * 3.6) + exp(-ay * 19.0) * exp(-ax * 3.6)) * 0.58;
+    float diagStar = (exp(-diag1 * 22.0) * exp(-diag2 * 5.2) + exp(-diag2 * 22.0) * exp(-diag1 * 5.2)) * 0.34;
+    float starRay = (mainStar + diagStar) * vSparkle;
 
     float intensity = core + halo + starRay;
-    vec3 finalColor = mix(vColor, vec3(1.0, 0.985, 0.95), core * 0.55 + starRay * 0.7);
+    vec3 finalColor = mix(vColor, vec3(1.0, 0.99, 0.96), core * 0.58 + starRay * 0.74);
 
     gl_FragColor = vec4(finalColor, intensity * vAlpha);
   }
@@ -392,6 +436,8 @@ const ParticleCake: React.FC<Props> = ({
   wishTrigger,
   candleMode = 'fused',
   onToggleCandles,
+  introAssembleRef,
+  introCandlesRevealRef,
 }) => {
   const { gl } = useThree();
   const candleGroupRef = useRef<THREE.Group>(null);
@@ -651,6 +697,7 @@ const ParticleCake: React.FC<Props> = ({
           uShatter: { value: 0 },
           uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
           uDensityComp: { value: 0.85 },
+          uAssemble: { value: 1 },
         },
         transparent: true,
         depthWrite: false,
@@ -727,6 +774,7 @@ const ParticleCake: React.FC<Props> = ({
     cakeMaterial.uniforms.uMixFloat.value = mixFloatRef.current;
     cakeMaterial.uniforms.uShatter.value = shatterRef.current;
     cakeMaterial.uniforms.uPixelRatio.value = gl.getPixelRatio();
+    cakeMaterial.uniforms.uAssemble.value = introAssembleRef ? THREE.MathUtils.clamp(introAssembleRef.current, 0, 1) : 1;
     cakeMaterial.uniforms.uDensityComp.value = THREE.MathUtils.clamp(
       Math.sqrt(30000 / Math.max(count, 8000)),
       0.62,
@@ -776,15 +824,19 @@ const ParticleCake: React.FC<Props> = ({
 
     avgFlame = totalCandles > 0 ? avgFlame / totalCandles : 0;
 
+    const candleReveal = introCandlesRevealRef ? THREE.MathUtils.clamp(introCandlesRevealRef.current, 0, 1) : 1;
+
     if (lightRef.current) {
       const flicker = Math.sin(t * (9.5 + blowStrength * 20)) * (0.5 + blowStrength * 1.4) + Math.cos(t * 15.2) * 0.35;
       const wishFlash = wishAgeRef.current < 1.8 ? Math.sin((wishAgeRef.current / 1.8) * Math.PI) * 10 : 0;
-      lightRef.current.intensity = (7.2 + beat * 9 + flicker) * avgFlame + 1.0 + wishFlash;
+      lightRef.current.intensity = ((7.2 + beat * 9 + flicker) * avgFlame + 1.0 + wishFlash) * candleReveal;
     }
 
     if (candleGroupRef.current) {
+      candleGroupRef.current.visible = candleReveal > 0.01;
       const targetCandleY = isShattering ? 2.4 : mode === AppMode.FLOAT ? 1.5 + Math.sin(t * 1.4) * 0.35 : 0;
       candleGroupRef.current.position.y = THREE.MathUtils.lerp(candleGroupRef.current.position.y, targetCandleY, dt * 3);
+      candleGroupRef.current.scale.setScalar(Math.max(0.001, candleReveal));
     }
 
     // 更新吹灭蜡烛后的星光烟尘粒子
