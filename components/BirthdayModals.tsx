@@ -125,8 +125,11 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-auto animate-in fade-in"
-      style={{ background: 'rgba(8, 4, 16, 0.76)', backdropFilter: 'blur(9px)' }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-auto animate-in fade-in transition-all duration-700"
+      style={{
+        background: stage === 'opened' ? 'rgba(8, 4, 16, 0.78)' : 'rgba(8, 4, 16, 0.54)',
+        backdropFilter: stage === 'opened' ? 'blur(9px)' : 'blur(4px)',
+      }}
       onClick={handleBackdropClick}
     >
       <style>{`

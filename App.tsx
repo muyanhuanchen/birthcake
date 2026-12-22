@@ -120,13 +120,14 @@ const App: React.FC = () => {
     wishTimerRef.current = window.setTimeout(() => setWishBannerVisible(false), 4800);
 
     if (postBlowModalTimerRef.current) window.clearTimeout(postBlowModalTimerRef.current);
+    // 先留出 4.6 秒完整欣赏两波鎏金菊花与五彩垂柳烟花，再优雅浮现火漆印生日信笺
     postBlowModalTimerRef.current = window.setTimeout(() => {
       if (giftConfigRef.current?.letter) {
         setShowLetterModal(true);
       } else {
         setShowWishModal(true);
       }
-    }, 1300);
+    }, 4600);
   }, [stopMicBlow]);
 
   const relightCandles = useCallback(() => {
@@ -572,8 +573,14 @@ const App: React.FC = () => {
           onToggleMic={handleToggleMic}
           wishCount={wishes.length}
           hasOpenedLetter={hasOpenedLetter}
-          onOpenWishModal={() => setShowWishModal(true)}
-          onOpenLetterModal={() => setShowLetterModal(true)}
+          onOpenWishModal={() => {
+            if (postBlowModalTimerRef.current) window.clearTimeout(postBlowModalTimerRef.current);
+            setShowWishModal(true);
+          }}
+          onOpenLetterModal={() => {
+            if (postBlowModalTimerRef.current) window.clearTimeout(postBlowModalTimerRef.current);
+            setShowLetterModal(true);
+          }}
           onOpenShareModal={() => setShowShareModal(true)}
           onLaunchFireworks={() => setFireworkTrigger((t) => t + 1)}
           onReplayIntro={handleReplayIntro}
