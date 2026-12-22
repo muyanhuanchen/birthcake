@@ -301,9 +301,35 @@ const App: React.FC = () => {
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [experienceKey, setExperienceKey] = useState(0);
 
-  // 音频状态：默认内置 Web Audio 八音盒《祝你生日快乐》
-  const [audioUrl, setAudioUrl] = useState<string>(BUILTIN_MUSICBOX_URL);
+  // 音频状态：优先自动加载本地 `音乐/` 文件夹中的曲目，不存在时回退至内置八音盒
+  const [defaultAudio, setDefaultAudio] = useState<{ url: string; name: string }>({
+    url: BUILTIN_MUSICBOX_URL,
+    name: DEFAULT_AUDIO_NAME,
+  });
+  const [audioUrl, setAudioUrl] = useState<string>('');
   const [audioName, setAudioName] = useState<string>(DEFAULT_AUDIO_NAME);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('./local-audio/manifest.json')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list: { name: string; url: string }[]) => {
+        if (!alive) return;
+        if (Array.isArray(list) && list.length > 0 && list[0]?.url) {
+          const track = { url: list[0].url, name: list[0].name || DEFAULT_AUDIO_NAME };
+          setDefaultAudio(track);
+          setAudioUrl((prev) => prev || track.url);
+          setAudioName((prev) => (prev === DEFAULT_AUDIO_NAME ? track.name : prev));
+        } else {
+          setAudioUrl((prev) => prev || BUILTIN_MUSICBOX_URL);
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setAudioUrl((prev) => prev || BUILTIN_MUSICBOX_URL);
+      });
+    return () => { alive = false; };
+  }, []);
 
   // 场景配置（超高密 GPU 碎钻星光粒子 + 法式高定甜点与珍珠链）
   const [config, setConfig] = useState<SceneConfig>({
@@ -450,8 +476,8 @@ const App: React.FC = () => {
   };
 
   const handleResetAudio = () => {
-    setAudioUrl(BUILTIN_MUSICBOX_URL);
-    setAudioName(DEFAULT_AUDIO_NAME);
+    setAudioUrl(defaultAudio.url);
+    setAudioName(defaultAudio.name);
     setIsPlaying(true);
   };
 
@@ -476,7 +502,7 @@ const App: React.FC = () => {
         onRemoveImage={handleRemoveImage}
         onUpdateImageCaption={handleUpdateImageCaption}
         audioName={audioName}
-        isCustomAudio={audioUrl !== BUILTIN_MUSICBOX_URL}
+        isCustomAudio={Boolean(audioUrl) && audioUrl !== defaultAudio.url}
         onAudioUpload={handleAudioUpload}
         onResetAudio={handleResetAudio}
         handTrackingEnabled={handTrackingEnabled}

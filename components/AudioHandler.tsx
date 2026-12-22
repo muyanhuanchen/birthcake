@@ -57,7 +57,7 @@ const AudioHandler: React.FC<Props> = ({ isPlaying, audioUrl = BUILTIN_MUSICBOX_
   // 首次用户交互后唤醒 AudioContext 并恢复发声（尊重用户暂停意愿）
   useEffect(() => {
     const unlock = () => {
-      if (!isPlayingRef.current) return;
+      if (!isPlayingRef.current || !audioUrlRef.current) return;
       ensureAudioGraph();
       const ctx = audioContextRef.current;
       const audio = audioRef.current;
@@ -72,6 +72,10 @@ const AudioHandler: React.FC<Props> = ({ isPlaying, audioUrl = BUILTIN_MUSICBOX_
       }
 
       if (!isBuiltin && audio) {
+        const resolvedUrl = new URL(audioUrlRef.current, window.location.href).href;
+        if (audio.src !== resolvedUrl) {
+          audio.src = resolvedUrl;
+        }
         if (audio.paused) {
           audio.muted = false;
           audio.play().catch(() => {
@@ -89,6 +93,7 @@ const AudioHandler: React.FC<Props> = ({ isPlaying, audioUrl = BUILTIN_MUSICBOX_
 
   // 统一管理内置八音盒与用户上传音乐的播放/暂停及频谱采集
   useEffect(() => {
+    if (!audioUrl) return;
     ensureAudioGraph();
     const ctx = audioContextRef.current!;
     const audio = audioRef.current!;
@@ -108,8 +113,9 @@ const AudioHandler: React.FC<Props> = ({ isPlaying, audioUrl = BUILTIN_MUSICBOX_
         musicBox.start();
       } else {
         musicBox.stop();
-        if (audio.src !== audioUrl) {
-          audio.src = audioUrl;
+        const resolvedUrl = new URL(audioUrl, window.location.href).href;
+        if (audio.src !== resolvedUrl) {
+          audio.src = resolvedUrl;
         }
         const playPromise = audio.play();
         if (playPromise !== undefined) {
