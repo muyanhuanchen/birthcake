@@ -58,7 +58,7 @@ interface IntroRefs {
   giftsRevealRef: React.MutableRefObject<number>;
   balloonsRevealRef: React.MutableRefObject<number>;
   photosRevealRef: React.MutableRefObject<number>;
-  crownStarRevealRef: React.MutableRefObject<number>;
+  starFlightRef: React.MutableRefObject<number>;
 }
 
 const DEFAULT_CAM_POS = new THREE.Vector3(0, 1.9, 22.5);
@@ -180,13 +180,13 @@ const SmoothRevealGroup: React.FC<{
 };
 
 /**
- * 电影级 3D 开场导演器（零卡顿预热 + 分层渐次优雅显现）
+ * 电影级 3D 开场导演器（零卡顿预热 + 领航水晶星沿丝带盘旋织蛋糕 + 分层错峰显现）
  * 0.0–1.7s  双倾斜星环旋转坍缩 + 深空蓝金流星雨俯冲星河核心
- * 1.7–2.8s  超新星白金耀斑爆发 + 宽银幕双轨光束 + 蓝金双旋星河展开
- * 2.0–6.0s  44,000 颗粒子从星河中心喷泉涌升并逐层螺旋织成蛋糕 + 三重丝绸光带向上盘绕
- * 5.0–9.9s  分层渐次优雅登场（绝不同帧齐刷刷弹出）：
- *           蜡烛(5.0s) → 甜点糖珠(5.6s) → 顶星三环(6.2s) → 小萌蛇(6.7s) → 礼盒许愿瓶(7.2s) → 气球灯串(7.8s) → 回忆拍立得(8.5s)
- * 7.4–13.8s 全景拉远偏右 + 远景五彩垂柳烟花 + 左侧「鎏金星河·岁岁织梦」海报排版 → 丝滑归中自由交互
+ * 1.7–2.6s  超新星白金耀斑爆发 + 蓝金双旋星河展开 + 领航立体水晶星在丝带起点苏醒
+ * 2.6–6.6s  领航水晶星沿 3D 主丝带盘旋飞升 3.25 圈，亲手绘出流光丝带并在尾迹中逐层洒下 44,000 颗粒子织成蛋糕
+ * 6.6–7.5s  飞星从丝带顶端优雅弧线跃升归位顶心，伴随星环爆闪绽放三道行星轨道环
+ * 5.8–10.1s 分层错峰登场：蜡烛 → 甜点糖珠 → 小萌蛇 → 礼盒许愿瓶 → 气球灯串 → 回忆拍立得
+ * 7.5–14.2s 全景拉远偏右 + 两波鎏金菊花/五彩垂柳烟花 + 左侧「鎏金星河·岁岁织梦」海报排版 → 丝滑归中自由交互
  */
 const CinematicDirector: React.FC<{
   introActive: boolean;
@@ -223,7 +223,7 @@ const CinematicDirector: React.FC<{
       refs.giftsRevealRef.current = 0;
       refs.balloonsRevealRef.current = 0;
       refs.photosRevealRef.current = 0;
-      refs.crownStarRevealRef.current = 0;
+      refs.starFlightRef.current = 0;
 
       posterNotifiedRef.current = false;
       doneNotifiedRef.current = false;
@@ -268,7 +268,7 @@ const CinematicDirector: React.FC<{
       refs.giftsRevealRef.current = 1;
       refs.balloonsRevealRef.current = 1;
       refs.photosRevealRef.current = 1;
-      refs.crownStarRevealRef.current = 1;
+      refs.starFlightRef.current = 1;
       settlingRef.current = true;
       if (controlsRef.current) {
         currentTarget.copy(controlsRef.current.target);
@@ -325,36 +325,45 @@ const CinematicDirector: React.FC<{
     refs.timeRef.current += dt;
     const t = refs.timeRef.current;
 
-    // 错落有致的分层渐显曲线（绝不同帧一齐生成）
-    refs.galaxyRevealRef.current = 0.12 + 0.88 * smoothstep(1.65, 3.55, t);
-    refs.cakeAssembleRef.current = smoothstep(2.0, 6.05, t);
-    refs.ribbonRevealRef.current = smoothstep(2.9, 6.2, t);
-    refs.candlesRevealRef.current = smoothstep(5.0, 6.25, t);
-    refs.ornamentsRevealRef.current = smoothstep(5.6, 6.85, t);
-    refs.crownStarRevealRef.current = smoothstep(6.2, 7.35, t);
-    refs.snakesRevealRef.current = smoothstep(6.75, 7.95, t);
-    refs.giftsRevealRef.current = smoothstep(7.25, 8.55, t);
-    refs.balloonsRevealRef.current = smoothstep(7.85, 9.65, t);
-    refs.photosRevealRef.current = smoothstep(8.55, 9.95, t);
+    // 1. 星河铺展 + 领航水晶星沿丝带螺旋飞升绘线织蛋糕（丝带绘制与粒子尾迹严格同步飞星位置！）
+    refs.galaxyRevealRef.current = 0.12 + 0.88 * smoothstep(1.65, 3.45, t);
 
-    // 触发远景双波五彩垂柳烟花
-    if (t >= 7.35 && !fw1FiredRef.current) {
+    // 飞星阶段：2.05–2.65s 苏醒悬停(0→0.16) → 2.65–6.65s 沿丝带盘旋飞升(0.16→0.84) → 6.65–7.55s 弧线登顶并绽放三环(0.84→1.0)
+    const wakePhase = smoothstep(2.05, 2.65, t);
+    const weavePhase = smoothstep(2.65, 6.65, t);
+    const crownGlide = smoothstep(6.65, 7.55, t);
+    refs.starFlightRef.current = wakePhase * 0.16 + weavePhase * 0.68 + crownGlide * 0.16;
+
+    // 丝带绘制紧贴飞星笔尖；蛋糕粒子尾迹在飞星扫过后柔和落位（稍延至 7.15s 收尾）
+    refs.ribbonRevealRef.current = weavePhase;
+    refs.cakeAssembleRef.current = smoothstep(2.65, 7.15, t);
+
+    // 2. 错落有致的分层渐显曲线（绝不同帧一齐弹出）
+    refs.candlesRevealRef.current = smoothstep(5.85, 7.0, t);
+    refs.ornamentsRevealRef.current = smoothstep(6.4, 7.55, t);
+    refs.snakesRevealRef.current = smoothstep(7.0, 8.15, t);
+    refs.giftsRevealRef.current = smoothstep(7.5, 8.75, t);
+    refs.balloonsRevealRef.current = smoothstep(8.05, 9.8, t);
+    refs.photosRevealRef.current = smoothstep(8.75, 10.1, t);
+
+    // 触发远景双波鎏金菊花 & 五彩垂柳烟花
+    if (t >= 7.5 && !fw1FiredRef.current) {
       fw1FiredRef.current = true;
       onFireworks?.();
     }
-    if (t >= 10.3 && !fw2FiredRef.current) {
+    if (t >= 10.5 && !fw2FiredRef.current) {
       fw2FiredRef.current = true;
       onFireworks?.();
     }
 
-    // 8.2s 渐显左侧电影海报大标题
-    if (t >= 8.2 && !posterNotifiedRef.current) {
+    // 8.4s 渐显左侧电影海报大标题
+    if (t >= 8.4 && !posterNotifiedRef.current) {
       posterNotifiedRef.current = true;
       onPhaseChange?.('poster');
     }
 
-    // 13.8s 自动完成开场，丝滑切入交互模式
-    if (t >= 13.8 && !doneNotifiedRef.current) {
+    // 14.2s 自动完成开场，丝滑切入交互模式
+    if (t >= 14.2 && !doneNotifiedRef.current) {
       doneNotifiedRef.current = true;
       onPhaseChange?.('done');
       return;
@@ -368,43 +377,43 @@ const CinematicDirector: React.FC<{
       const p = smoothstep(0, 1.75, t);
       desiredPos.set(Math.sin(t * 0.4) * 0.6, THREE.MathUtils.lerp(3.6, 3.1, p), THREE.MathUtils.lerp(17.8, 16.0, p));
       desiredTarget.set(0, 0.55, 0);
-    } else if (t < 3.0) {
-      // 第二幕：超新星耀斑爆发 + 镜头微震拉远俯瞰蓝金星河展开
-      const p = smoothstep(1.75, 3.0, t);
-      const shake = Math.max(0, 1 - (t - 1.75) * 1.9);
+    } else if (t < 2.65) {
+      // 第二幕：超新星耀斑爆发 + 镜头微震拉远，聚焦蓝金星河与底座起点苏醒的水晶星
+      const p = smoothstep(1.75, 2.65, t);
+      const shake = Math.max(0, 1 - (t - 1.75) * 2.1);
       const sx = Math.sin(t * 48) * 0.12 * shake;
       const sy = Math.cos(t * 53) * 0.09 * shake;
-      desiredPos.set(sx, THREE.MathUtils.lerp(3.1, 4.6, p) + sy, THREE.MathUtils.lerp(16.0, 21.8, p));
-      desiredTarget.set(0, THREE.MathUtils.lerp(0.55, -0.4, p), 0);
-    } else if (t < 6.8) {
-      // 第三幕：优雅环绕运镜欣赏粒子喷泉织成蛋糕与丝绸光带
-      const p = smoothstep(3.0, 6.8, t);
-      const angle = THREE.MathUtils.lerp(-0.24, 0.14, p);
-      const dist = THREE.MathUtils.lerp(21.8, 20.8, p);
-      desiredPos.set(Math.sin(angle) * dist, THREE.MathUtils.lerp(4.6, 2.8, p), Math.cos(angle) * dist);
-      desiredTarget.set(0, THREE.MathUtils.lerp(-0.4, 0.65, p), 0);
+      desiredPos.set(sx, THREE.MathUtils.lerp(3.1, 3.6, p) + sy, THREE.MathUtils.lerp(16.0, 21.6, p));
+      desiredTarget.set(0, THREE.MathUtils.lerp(0.55, -2.4, p), 0);
+    } else if (t < 7.2) {
+      // 第三幕：视线随领航飞星螺旋攀升，从底座一路仰望三层蛋糕与流光丝带逐层织就
+      const p = smoothstep(2.65, 7.2, t);
+      const angle = THREE.MathUtils.lerp(-0.22, 0.16, p);
+      const dist = THREE.MathUtils.lerp(21.6, 21.0, p);
+      desiredPos.set(Math.sin(angle) * dist, THREE.MathUtils.lerp(3.6, 3.1, p), Math.cos(angle) * dist);
+      desiredTarget.set(0, THREE.MathUtils.lerp(-2.4, 1.35, p), 0);
     } else {
-      // 第四/五幕：顶星点亮 → 全景拉远并右移主体，为左侧电影大标题留出深邃星海烟花画幅
-      const p = smoothstep(6.8, 9.8, t);
-      const drift = Math.sin((t - 6.8) * 0.42) * 0.42;
+      // 第四/五幕：飞星登顶绽放三环 → 全景拉远并右移主体，为左侧电影大标题留出深邃星海烟花画幅
+      const p = smoothstep(7.2, 10.1, t);
+      const drift = Math.sin((t - 7.2) * 0.42) * 0.42;
       if (isLandscape) {
         desiredPos.set(
-          THREE.MathUtils.lerp(2.9, -4.3 + drift, p),
-          THREE.MathUtils.lerp(2.8, 3.55, p),
-          THREE.MathUtils.lerp(20.8, 26.8, p)
+          THREE.MathUtils.lerp(3.3, -4.3 + drift, p),
+          THREE.MathUtils.lerp(3.1, 3.55, p),
+          THREE.MathUtils.lerp(21.0, 26.8, p)
         );
         desiredTarget.set(
           THREE.MathUtils.lerp(0, -3.35, p),
-          THREE.MathUtils.lerp(0.65, 0.5, p),
+          THREE.MathUtils.lerp(1.35, 0.5, p),
           0
         );
       } else {
         desiredPos.set(
           THREE.MathUtils.lerp(2.5, drift * 0.6, p),
-          THREE.MathUtils.lerp(2.8, 3.4, p),
-          THREE.MathUtils.lerp(20.8, 28.5, p)
+          THREE.MathUtils.lerp(3.1, 3.4, p),
+          THREE.MathUtils.lerp(21.0, 28.5, p)
         );
-        desiredTarget.set(0, THREE.MathUtils.lerp(0.65, 2.2, p), 0);
+        desiredTarget.set(0, THREE.MathUtils.lerp(1.35, 2.2, p), 0);
       }
     }
 
@@ -475,7 +484,8 @@ const SceneContent: React.FC<Props & { setHovered: (h: boolean) => void; introRe
         audioData={audioData}
         handData={handData}
         candlesLit={candlesLit}
-        revealRef={introRefs.crownStarRevealRef}
+        weaveProgressRef={introRefs.ribbonRevealRef}
+        starFlightRef={introRefs.starFlightRef}
       />
 
       {/* 分层错峰显现：甜点糖珠 → 五只小萌蛇 → 拍立得相册 */}
@@ -537,7 +547,7 @@ const Experience: React.FC<Props> = (props) => {
   const giftsRevealRef = useRef(introActive ? 0 : 1);
   const balloonsRevealRef = useRef(introActive ? 0 : 1);
   const photosRevealRef = useRef(introActive ? 0 : 1);
-  const crownStarRevealRef = useRef(introActive ? 0 : 1);
+  const starFlightRef = useRef(introActive ? 0 : 1);
 
   const introRefs = useMemo<IntroRefs>(
     () => ({
@@ -551,7 +561,7 @@ const Experience: React.FC<Props> = (props) => {
       giftsRevealRef,
       balloonsRevealRef,
       photosRevealRef,
-      crownStarRevealRef,
+      starFlightRef,
     }),
     []
   );

@@ -14,8 +14,8 @@ interface Props {
   revealRef?: React.MutableRefObject<number>;
 }
 
-const WRAP_TURNS = 3.25;
-const WRAP_OFFSET = 0.35;
+export const RIBBON_WRAP_TURNS = 3.25;
+export const RIBBON_WRAP_OFFSET = 0.35;
 const GLINT_COUNT = 54;
 const COMET_COUNT = 3;
 const SILK_DUST_COUNT = 1200;
@@ -26,7 +26,7 @@ const smoothstep = (edge0: number, edge1: number, x: number) => {
 };
 
 /** 沿三层蛋糕外轮廓平滑过渡的丝带半径（台阶处柔和内收，保留优雅流体弧线） */
-function ribbonEnvelopeRadius(y: number, radialScale = 1.0): number {
+export function ribbonEnvelopeRadius(y: number, radialScale = 1.0): number {
   const r0 = CAKE_TIERS[0].radius * 1.075 * radialScale;
   const r1 = CAKE_TIERS[1].radius * 1.085 * radialScale;
   const r2 = CAKE_TIERS[2].radius * 1.10 * radialScale;
@@ -38,6 +38,17 @@ function ribbonEnvelopeRadius(y: number, radialScale = 1.0): number {
   const t12 = smoothstep(seam12 - blend, seam12 + blend, y);
   const rMid = THREE.MathUtils.lerp(r0, r1, t01);
   return THREE.MathUtils.lerp(rMid, r2, t12);
+}
+
+/** 精确采样主星光丝带在归一化进度 u∈[0,1] 处的 3D 局部坐标（供领航立体星与粒子尾迹严格对齐） */
+export function sampleMainRibbonPoint(u: number, out = new THREE.Vector3()): THREE.Vector3 {
+  const cu = THREE.MathUtils.clamp(u, 0, 1);
+  const yStart = CAKE_BASE_Y + 0.14;
+  const yEnd = CAKE_TOP_Y + 0.24;
+  const y = THREE.MathUtils.lerp(yStart, yEnd, cu);
+  const theta = cu * Math.PI * 2 * RIBBON_WRAP_TURNS + RIBBON_WRAP_OFFSET;
+  const r = ribbonEnvelopeRadius(y, 1.0);
+  return out.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
 }
 
 const SILK_DUST_VERTEX_SHADER = /* glsl */ `
@@ -128,9 +139,9 @@ const GarlandLights: React.FC<Props> = ({ mode, audioData, handData, revealRef }
         return new THREE.CatmullRomCurve3(pts);
       };
 
-      const mainCurve = buildCurve(WRAP_TURNS, WRAP_OFFSET, 1.0, 0);
-      const secCurve = buildCurve(WRAP_TURNS + 0.45, WRAP_OFFSET + Math.PI * 0.72, 1.05, 0.14);
-      const thirdCurve = buildCurve(WRAP_TURNS - 0.35, WRAP_OFFSET + Math.PI * 1.38, 1.03, 0.11);
+      const mainCurve = buildCurve(RIBBON_WRAP_TURNS, RIBBON_WRAP_OFFSET, 1.0, 0);
+      const secCurve = buildCurve(RIBBON_WRAP_TURNS + 0.45, RIBBON_WRAP_OFFSET + Math.PI * 0.72, 1.05, 0.14);
+      const thirdCurve = buildCurve(RIBBON_WRAP_TURNS - 0.35, RIBBON_WRAP_OFFSET + Math.PI * 1.38, 1.03, 0.11);
 
       const oGeo = new THREE.TubeGeometry(mainCurve, 260, 0.16, 8, false);
       const mGeo = new THREE.TubeGeometry(mainCurve, 260, 0.058, 8, false);
@@ -278,7 +289,7 @@ const GarlandLights: React.FC<Props> = ({ mode, audioData, handData, revealRef }
 
     if (vis <= 0.015 || introReveal <= 0.01) return;
 
-    // 随 introReveal 动态向上绘制丝带几何体（开场时呈现光带一圈圈向上织出）
+    // 随 introReveal 动态向上绘制丝带几何体（领航主丝带贴紧飞星笔尖绘出，伴生细丝略滞后跟进）
     if (maxIndexCount > 0) {
       const drawMain = Math.floor(maxIndexCount * introReveal);
       outerGeo.setDrawRange(0, drawMain);
@@ -286,8 +297,8 @@ const GarlandLights: React.FC<Props> = ({ mode, audioData, handData, revealRef }
       coreGeo.setDrawRange(0, drawMain);
     }
     if (maxSilkIndexCount > 0) {
-      const drawSilk2 = Math.floor(maxSilkIndexCount * smoothstep(0.08, 1.0, introReveal));
-      const drawSilk3 = Math.floor(maxSilkIndexCount * smoothstep(0.16, 1.0, introReveal));
+      const drawSilk2 = Math.floor(maxSilkIndexCount * smoothstep(0.12, 1.0, introReveal));
+      const drawSilk3 = Math.floor(maxSilkIndexCount * smoothstep(0.22, 1.0, introReveal));
       silk2Geo.setDrawRange(0, drawSilk2);
       silk3Geo.setDrawRange(0, drawSilk3);
     }

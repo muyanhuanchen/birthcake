@@ -98,27 +98,33 @@ const CAKE_VERTEX_SHADER = /* glsl */ `
     cakeP.y += pulse * (aKind >= 1.5 ? 0.018 : 0.038);
 
     float assembleVis = 1.0;
-    // 开场电影级「星河光流喷泉 → 逐层螺旋织成蛋糕」演出（uAssemble: 0 -> 1）
+    float wakeGlow = 0.0;
+    // 开场电影级「领航飞星沿丝带盘旋 → 尾迹洒下星尘逐层织成三层蛋糕」（复刻视频 00:04–00:09）
     if (uAssemble < 0.999) {
-      // 按高度从底层到顶层依次汇聚，并带自然粒子随机延迟
+      // 每颗粒子对应的蛋糕归一化高度（底层 0.0 → 顶层 1.0）
       float hNorm = clamp((position.y - (-5.2)) / 8.3, 0.0, 1.0);
-      float delay = hNorm * 0.34 + fract(aPhase * 1.73) * 0.22;
-      float p = clamp((uAssemble - delay) / 0.44, 0.0, 1.0);
+      // 轻微按丝带角度微错峰，让星尘紧跟飞星扫过的那一侧率先洒落
+      float partAngle = atan(position.z, position.x);
+      float ribbonTheta = hNorm * 20.42035 + 0.35; // 3.25 圈主丝带角度
+      float angularLag = 0.025 * (0.5 - 0.5 * cos(partAngle - ribbonTheta));
+      float jitter = fract(aPhase * 1.73) * 0.045;
+      float triggerAt = hNorm * 0.76 + angularLag + jitter;
+
+      // 当领航飞星扫过该高度时，粒子从飞星丝带尾迹处轻盈洒出并回卷落位成蛋糕
+      float p = clamp((uAssemble - triggerAt) / 0.17, 0.0, 1.0);
       float easeP = p * p * (3.0 - 2.0 * p);
 
-      // 喷泉伞形弧线：先从星河中心高速喷涌向上并沿 6 条旋臂向外抛洒，再螺旋回卷落位成蛋糕
-      float fountainArc = sin(p * 3.14159265);
-      float armId = floor(fract(aPhase * 3.17) * 6.0);
-      float armAngle = armId * 1.0471975 + aPhase * 0.28;
-      float swirl = (1.0 - easeP) * (4.6 + hNorm * 2.4);
-      float theta = armAngle + swirl;
+      // 起点恰好贴合该高度处的丝带飞星位置，形成「飞星挥洒星瀑织蛋糕」的魔幻质感
+      float wakeR = length(position.xz) * 1.12 + 0.35 + (1.0 - easeP) * (0.55 + fract(aPhase * 3.7) * 1.15);
+      float wakeAngle = ribbonTheta - (1.0 - easeP) * (1.25 + fract(aPhase * 2.3) * 1.35);
+      float wakeY = position.y + (1.0 - easeP) * (0.45 + sin(aPhase * 5.0) * 0.35);
 
-      float spreadR = mix(0.35 + fract(aPhase * 5.3) * 1.4, 9.6 + fract(aPhase * 2.1) * 4.2, pow(fountainArc, 0.72));
-      float fountainY = mix(-5.15, position.y + 3.2 + fountainArc * 3.4, pow(p, 0.65));
+      vec3 wakePos = vec3(cos(wakeAngle) * wakeR, wakeY, sin(wakeAngle) * wakeR);
+      cakeP = mix(wakePos, cakeP, easeP);
 
-      vec3 fountainPos = vec3(cos(theta) * spreadR, fountainY, sin(theta) * spreadR);
-      cakeP = mix(fountainPos, cakeP, easeP * easeP);
-      assembleVis = smoothstep(0.0, 0.14, p) * smoothstep(0.0, 0.08, uAssemble);
+      // 刚从飞星尾迹洒落的粒子额外提亮成星瀑碎钻，落位后柔和回归本色
+      wakeGlow = sin(p * 3.14159265) * 0.78;
+      assembleVis = smoothstep(0.0, 0.14, p) * smoothstep(0.0, 0.04, uAssemble);
     }
 
     vec3 floatP = aFloatPos;
@@ -138,26 +144,26 @@ const CAKE_VERTEX_SHADER = /* glsl */ `
     // 前后景深明暗层次（前景更璀璨、背侧更朦胧）
     float depthFade = clamp(0.88 + (mvPosition.z + 22.0) * 0.045, 0.34, 1.22);
 
-    // 细腻的碎钻星光闪烁 + 音乐律动脉冲（汇聚瞬间额外提亮成星瀑）
+    // 细腻的碎钻星光闪烁 + 音乐律动脉冲（飞星尾迹洒出瞬间额外提亮成璀璨钻瀑）
     float tw = 0.68 + 0.32 * sin(uTime * aSpeed + aPhase);
     float glint = pow(max(0.0, sin(uTime * (aSpeed * 0.72) + aPhase * 1.7)), 9.0);
     float beatBoost = 1.0 + uBeat * (aKind > 2.5 ? 0.85 : 0.42);
-    float fountainBoost = (1.0 - uAssemble) * 0.45;
 
     float dist = max(4.0, -mvPosition.z);
-    float sizePx = aSize * uPixelRatio * (278.0 / dist) * (0.92 + tw * 0.24 + glint * 0.85 + fountainBoost) * (1.0 + uBeat * 0.25);
+    float sizePx = aSize * uPixelRatio * (278.0 / dist) * (0.92 + tw * 0.24 + glint * 0.85 + wakeGlow * 0.55) * (1.0 + uBeat * 0.25);
     gl_PointSize = clamp(sizePx, 1.15, 25.0);
 
-    // 极少量高光钻点带轻微冰蓝/淡紫/玫瑰七彩火彩
+    // 极少量高光钻点带轻微冰蓝/淡紫/玫瑰七彩火彩（飞星尾迹瞬间偏冰白星银）
     float iridSeed = fract(aPhase * 7.31);
     vec3 fireTint = iridSeed < 0.33
       ? vec3(0.76, 0.93, 1.0)
       : (iridSeed < 0.66 ? vec3(1.0, 0.78, 0.94) : vec3(1.0, 0.92, 0.72));
     vec3 baseCol = mix(aColor, fireTint, glint * 0.55);
+    baseCol = mix(baseCol, vec3(0.92, 0.97, 1.0), wakeGlow * 0.45);
 
-    vColor = baseCol * (1.1 + glint * 0.82 + uBeat * 0.24 + fountainBoost * 0.55);
+    vColor = baseCol * (1.1 + glint * 0.82 + uBeat * 0.24 + wakeGlow * 0.65);
     vAlpha = clamp(aAlpha * uDensityComp * tw * depthFade * beatBoost * assembleVis, 0.0, 1.0);
-    vSparkle = glint;
+    vSparkle = clamp(glint + wakeGlow * 0.5, 0.0, 1.0);
     vIridescence = iridSeed;
   }
 `;
