@@ -673,6 +673,7 @@ const App: React.FC = () => {
           onGiftBoxTap={handleGiftBoxTap}
           introActive={showIntro}
           introRunId={introRunId}
+          letterModalOpen={showLetterModal}
           onIntroPhaseChange={handleIntroPhaseChange}
           onIntroFireworks={() => setFireworkTrigger((t) => t + 1)}
         />

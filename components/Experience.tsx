@@ -15,6 +15,7 @@ import ZodiacSnake from './ZodiacSnake';
 import PartyDecor from './PartyDecor';
 import CrownStar from './CrownStar';
 import CinematicIntroVFX from './CinematicIntro';
+import ParticleCalligraphy from './ParticleCalligraphy';
 import type { CinematicPhase } from './CinematicTitleOverlay';
 import { AppMode, AudioData, HandData, SceneConfig, GalleryPhoto } from '../types';
 import { COLOR_PALETTE } from '../constants';
@@ -41,6 +42,7 @@ interface Props {
   onGiftBoxTap?: (surprise: string, triggerFirework?: boolean) => void;
   introActive?: boolean;
   introRunId?: number;
+  letterModalOpen?: boolean;
   onIntroPhaseChange?: (phase: CinematicPhase) => void;
   onIntroFireworks?: () => void;
 }
@@ -51,7 +53,11 @@ interface IntroRefs {
   cakeAssembleRef: React.MutableRefObject<number>;
   ribbonRevealRef: React.MutableRefObject<number>;
   candlesRevealRef: React.MutableRefObject<number>;
-  decorRevealRef: React.MutableRefObject<number>;
+  ornamentsRevealRef: React.MutableRefObject<number>;
+  snakesRevealRef: React.MutableRefObject<number>;
+  giftsRevealRef: React.MutableRefObject<number>;
+  balloonsRevealRef: React.MutableRefObject<number>;
+  photosRevealRef: React.MutableRefObject<number>;
   crownStarRevealRef: React.MutableRefObject<number>;
 }
 
@@ -78,23 +84,23 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
     vec3 dir = normalize(vWorldPos);
     float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
 
-    // 深邃丝绒暗夜星宇渐变（凸显蓝金星河、鎏金钻闪与耀斑高对比度）
-    vec3 bottomCol = vec3(0.020, 0.014, 0.044); // #05040b
-    vec3 midCol    = vec3(0.052, 0.028, 0.092); // #0d0717
-    vec3 topCol    = vec3(0.072, 0.042, 0.120); // #120b1f
+    // 深邃午夜靛蓝紫星宇（提高电影对比度，让蓝金星河、鎏金钻闪与礼花更立体通透）
+    vec3 bottomCol = vec3(0.012, 0.012, 0.032); // #030308
+    vec3 midCol    = vec3(0.028, 0.022, 0.062); // #070610
+    vec3 topCol    = vec3(0.044, 0.030, 0.088); // #0b0816
 
     vec3 col = mix(bottomCol, midCol, smoothstep(0.08, 0.52, h));
     col = mix(col, topCol, smoothstep(0.52, 0.96, h));
 
-    // 地平线微弱玫瑰与星蓝宇宙星雾
-    float horizonGlow = exp(-pow((dir.y + 0.05) * 3.4, 2.0));
-    col += vec3(0.048, 0.022, 0.055) * horizonGlow;
+    // 地平线极柔和星蓝玫瑰微雾
+    float horizonGlow = exp(-pow((dir.y + 0.06) * 3.6, 2.0));
+    col += vec3(0.028, 0.018, 0.044) * horizonGlow;
 
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
-/** 丝绒暗夜渐变穹顶 + 蛋糕后方星云雾光 */
+/** 深邃午夜星宇穹顶 + 蛋糕后方柔光星雾 */
 const VelvetAtmosphere: React.FC = () => {
   const haloTex = useMemo(() => getHaloGlowTexture(), []);
   const skyMat = useMemo(
@@ -116,29 +122,29 @@ const VelvetAtmosphere: React.FC = () => {
 
   return (
     <group>
-      {/* 丝绒深紫夜空渐变球壳 */}
+      {/* 午夜星宇深邃渐变球壳 */}
       <mesh material={skyMat} renderOrder={-10}>
-        <sphereGeometry args={[92, 32, 24]} />
+        <sphereGeometry args={[96, 32, 24]} />
       </mesh>
 
-      {/* 蛋糕中心柔和玫瑰星云雾光（衬托碎钻粒子主体） */}
-      <sprite position={[0, -0.4, -5]} scale={[28, 24, 1]} renderOrder={-5}>
+      {/* 蛋糕背后克制暖粉星云雾光 */}
+      <sprite position={[0, -0.4, -5.5]} scale={[26, 22, 1]} renderOrder={-5}>
         <spriteMaterial
           map={haloTex}
-          color="#a8487c"
+          color="#964272"
           transparent
-          opacity={0.18}
+          opacity={0.14}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
         />
       </sprite>
-      <sprite position={[0, 2.8, -4]} scale={[16, 14, 1]} renderOrder={-4}>
+      <sprite position={[0, 2.8, -4.5]} scale={[15, 13, 1]} renderOrder={-4}>
         <spriteMaterial
           map={haloTex}
-          color="#e89a78"
+          color="#dfa074"
           transparent
-          opacity={0.13}
+          opacity={0.11}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
@@ -148,32 +154,39 @@ const VelvetAtmosphere: React.FC = () => {
   );
 };
 
-/** 包装甜点、小萌蛇、派对布置与相册，使它们在开场蛋糕织成后优雅浮现，不在星环阶段突兀悬空 */
-const IntroRevealGroup: React.FC<{
+/**
+ * 零卡顿渐显容器：
+ * 始终保持 visible=true（在 0 时缩放至 0.0001），配合启动预编译让所有 PBR 材质与贴图
+ * 在开场第 0 帧即已完成 GPU 上传，彻底杜绝中途切换 visible=true 造成的卡顿掉帧！
+ */
+const SmoothRevealGroup: React.FC<{
   revealRef: React.MutableRefObject<number>;
+  liftOffset?: number;
   children: React.ReactNode;
-}> = ({ revealRef, children }) => {
+}> = ({ revealRef, liftOffset = 0, children }) => {
   const groupRef = useRef<THREE.Group>(null);
 
   useFrame(() => {
     if (!groupRef.current) return;
     const v = THREE.MathUtils.clamp(revealRef.current, 0, 1);
-    groupRef.current.visible = v > 0.01;
-    if (v <= 0.01) return;
     const ease = 1 - Math.pow(1 - v, 3);
-    groupRef.current.scale.setScalar(0.01 + 0.99 * ease);
+    groupRef.current.scale.setScalar(Math.max(0.0001, ease));
+    if (liftOffset !== 0) {
+      groupRef.current.position.y = (1 - ease) * liftOffset;
+    }
   });
 
   return <group ref={groupRef}>{children}</group>;
 };
 
 /**
- * 电影级 3D 开场导演器（全程 13.4 秒，零 React 逐帧重绘）
- * 0.0–1.7s  双倾斜星环旋转坍缩
- * 1.7–2.6s  超新星白金耀斑爆发 + 宽银幕双轨光束 + 蓝金双旋星河展开
- * 2.1–6.4s  44,000 颗粒子从星河中心喷泉涌升并逐层螺旋织成生日蛋糕 + 多重丝绸光带向上盘绕
- * 5.2–7.4s  蜡烛、甜点、萌蛇、礼盒与顶端「三环绕星」冠冕次第点亮
- * 7.4–13.4s 镜头全景拉远偏右 + 左右远景礼花绽放 + 左侧电影海报级大标题渐显 → 丝滑交接给自由交互视角
+ * 电影级 3D 开场导演器（零卡顿预热 + 分层渐次优雅显现）
+ * 0.0–1.7s  双倾斜星环旋转坍缩 + 深空蓝金流星雨俯冲星河核心
+ * 1.7–2.8s  超新星白金耀斑爆发 + 宽银幕双轨光束 + 蓝金双旋星河展开
+ * 2.0–6.0s  44,000 颗粒子从星河中心喷泉涌升并逐层螺旋织成蛋糕 + 三重丝绸光带向上盘绕
+ * 5.0–9.9s  分层渐次优雅登场（绝不同帧齐刷刷弹出）：
+ *           蜡烛(5.0s) → 甜点糖珠(5.6s) → 顶星三环(6.2s) → 小萌蛇(6.7s) → 礼盒许愿瓶(7.2s) → 气球灯串(7.8s) → 回忆拍立得(8.5s)
+ * 7.4–13.8s 全景拉远偏右 + 远景五彩垂柳烟花 + 左侧「鎏金星河·岁岁织梦」海报排版 → 丝滑归中自由交互
  */
 const CinematicDirector: React.FC<{
   introActive: boolean;
@@ -183,27 +196,33 @@ const CinematicDirector: React.FC<{
   onPhaseChange?: (phase: CinematicPhase) => void;
   onFireworks?: () => void;
 }> = ({ introActive, introRunId, refs, controlsRef, onPhaseChange, onFireworks }) => {
-  const { camera, size } = useThree();
+  const { camera, size, gl, scene } = useThree();
   const posterNotifiedRef = useRef(false);
   const doneNotifiedRef = useRef(false);
   const fw1FiredRef = useRef(false);
   const fw2FiredRef = useRef(false);
   const settlingRef = useRef(false);
   const prevActiveRef = useRef(introActive);
+  const warmupFramesRef = useRef(0);
+  const compiledOnceRef = useRef(false);
 
   const desiredPos = useMemo(() => new THREE.Vector3(), []);
   const desiredTarget = useMemo(() => new THREE.Vector3(), []);
   const currentTarget = useMemo(() => new THREE.Vector3(), []);
 
-  // 每次开启或重播开场大片时重置时间轴与相机起幅
+  // 每次开启或重播开场大片时重置时间轴、分步显形进度与相机起幅
   useEffect(() => {
     if (introActive) {
       refs.timeRef.current = 0;
-      refs.galaxyRevealRef.current = 0.08;
+      refs.galaxyRevealRef.current = 0.12;
       refs.cakeAssembleRef.current = 0;
       refs.ribbonRevealRef.current = 0;
       refs.candlesRevealRef.current = 0;
-      refs.decorRevealRef.current = 0;
+      refs.ornamentsRevealRef.current = 0;
+      refs.snakesRevealRef.current = 0;
+      refs.giftsRevealRef.current = 0;
+      refs.balloonsRevealRef.current = 0;
+      refs.photosRevealRef.current = 0;
       refs.crownStarRevealRef.current = 0;
 
       posterNotifiedRef.current = false;
@@ -211,6 +230,7 @@ const CinematicDirector: React.FC<{
       fw1FiredRef.current = false;
       fw2FiredRef.current = false;
       settlingRef.current = false;
+      warmupFramesRef.current = 0;
 
       camera.position.set(0, 3.6, 17.8);
       currentTarget.set(0, 0.5, 0);
@@ -235,7 +255,7 @@ const CinematicDirector: React.FC<{
     };
   }, [controlsRef]);
 
-  // 检测从开场结束或用户跳过切换到自由交互：立刻让所有元素就位并丝滑回归居中视角
+  // 从开场结束或用户跳过切换到自由交互：立刻就位并丝滑回归居中视角
   useEffect(() => {
     if (prevActiveRef.current && !introActive) {
       refs.timeRef.current = 20;
@@ -243,7 +263,11 @@ const CinematicDirector: React.FC<{
       refs.cakeAssembleRef.current = 1;
       refs.ribbonRevealRef.current = 1;
       refs.candlesRevealRef.current = 1;
-      refs.decorRevealRef.current = 1;
+      refs.ornamentsRevealRef.current = 1;
+      refs.snakesRevealRef.current = 1;
+      refs.giftsRevealRef.current = 1;
+      refs.balloonsRevealRef.current = 1;
+      refs.photosRevealRef.current = 1;
       refs.crownStarRevealRef.current = 1;
       settlingRef.current = true;
       if (controlsRef.current) {
@@ -254,9 +278,19 @@ const CinematicDirector: React.FC<{
   }, [introActive, refs, controlsRef, currentTarget]);
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.04);
 
-    // 若用户提前拖动鼠标/滚轮接管镜头，立刻停止平滑回归
+    // 首次挂载时预先编译全场景着色器并等待 3 帧稳态，防止开场前几帧或中途显现时掉帧卡顿
+    if (!compiledOnceRef.current) {
+      compiledOnceRef.current = true;
+      try {
+        gl.compile(scene, camera);
+      } catch {
+        // 忽略个别驱动预编译告警
+      }
+      return;
+    }
+
     if (settlingRef.current && !introActive) {
       camera.position.lerp(DEFAULT_CAM_POS, 1 - Math.exp(-dt * 3.8));
       currentTarget.lerp(DEFAULT_CAM_TARGET, 1 - Math.exp(-dt * 4.2));
@@ -282,35 +316,45 @@ const CinematicDirector: React.FC<{
 
     if (!introActive) return;
 
+    // 前 3 帧用于 WebGL 环境贴图与资源稳定，不推进开场时钟
+    if (warmupFramesRef.current < 3) {
+      warmupFramesRef.current += 1;
+      return;
+    }
+
     refs.timeRef.current += dt;
     const t = refs.timeRef.current;
 
-    // 同步推进各 3D 子系统显形进度
-    refs.galaxyRevealRef.current = 0.08 + 0.92 * smoothstep(1.75, 3.6, t);
-    refs.cakeAssembleRef.current = smoothstep(2.1, 6.45, t);
-    refs.ribbonRevealRef.current = smoothstep(3.05, 6.35, t);
-    refs.candlesRevealRef.current = smoothstep(5.15, 6.55, t);
-    refs.decorRevealRef.current = smoothstep(5.45, 7.25, t);
-    refs.crownStarRevealRef.current = smoothstep(6.2, 7.45, t);
+    // 错落有致的分层渐显曲线（绝不同帧一齐生成）
+    refs.galaxyRevealRef.current = 0.12 + 0.88 * smoothstep(1.65, 3.55, t);
+    refs.cakeAssembleRef.current = smoothstep(2.0, 6.05, t);
+    refs.ribbonRevealRef.current = smoothstep(2.9, 6.2, t);
+    refs.candlesRevealRef.current = smoothstep(5.0, 6.25, t);
+    refs.ornamentsRevealRef.current = smoothstep(5.6, 6.85, t);
+    refs.crownStarRevealRef.current = smoothstep(6.2, 7.35, t);
+    refs.snakesRevealRef.current = smoothstep(6.75, 7.95, t);
+    refs.giftsRevealRef.current = smoothstep(7.25, 8.55, t);
+    refs.balloonsRevealRef.current = smoothstep(7.85, 9.65, t);
+    refs.photosRevealRef.current = smoothstep(8.55, 9.95, t);
 
-    // 触发远景双波庆典烟花
+    // 触发远景双波五彩垂柳烟花
     if (t >= 7.35 && !fw1FiredRef.current) {
       fw1FiredRef.current = true;
       onFireworks?.();
     }
-    if (t >= 10.1 && !fw2FiredRef.current) {
+    if (t >= 10.3 && !fw2FiredRef.current) {
       fw2FiredRef.current = true;
       onFireworks?.();
     }
 
-    // 8.1s 渐显左侧电影海报大标题
-    if (t >= 8.1 && !posterNotifiedRef.current) {
+    // 8.2s 渐显左侧电影海报大标题
+    if (t >= 8.2 && !posterNotifiedRef.current) {
       posterNotifiedRef.current = true;
       onPhaseChange?.('poster');
     }
 
-    // 13.4s 自动完成开场，丝滑切入交互模式
-    if (t >= 13.4 && !doneNotifiedRef.current) {
+    // 13.8s 自动完成开场，丝滑切入交互模式
+    if (t >= 13.8 && !doneNotifiedRef.current) {
       doneNotifiedRef.current = true;
       onPhaseChange?.('done');
       return;
@@ -320,7 +364,7 @@ const CinematicDirector: React.FC<{
     const isLandscape = size.width / Math.max(1, size.height) > 1.12;
 
     if (t < 1.75) {
-      // 第一幕：凝视双倾斜星环旋转内收
+      // 第一幕：凝视双倾斜星环坍缩与俯冲流星雨
       const p = smoothstep(0, 1.75, t);
       desiredPos.set(Math.sin(t * 0.4) * 0.6, THREE.MathUtils.lerp(3.6, 3.1, p), THREE.MathUtils.lerp(17.8, 16.0, p));
       desiredTarget.set(0, 0.55, 0);
@@ -328,12 +372,12 @@ const CinematicDirector: React.FC<{
       // 第二幕：超新星耀斑爆发 + 镜头微震拉远俯瞰蓝金星河展开
       const p = smoothstep(1.75, 3.0, t);
       const shake = Math.max(0, 1 - (t - 1.75) * 1.9);
-      const sx = Math.sin(t * 48) * 0.14 * shake;
-      const sy = Math.cos(t * 53) * 0.11 * shake;
+      const sx = Math.sin(t * 48) * 0.12 * shake;
+      const sy = Math.cos(t * 53) * 0.09 * shake;
       desiredPos.set(sx, THREE.MathUtils.lerp(3.1, 4.6, p) + sy, THREE.MathUtils.lerp(16.0, 21.8, p));
       desiredTarget.set(0, THREE.MathUtils.lerp(0.55, -0.4, p), 0);
     } else if (t < 6.8) {
-      // 第三幕：环绕优雅运镜欣赏粒子喷泉盘旋织成蛋糕与丝绸光带
+      // 第三幕：优雅环绕运镜欣赏粒子喷泉织成蛋糕与丝绸光带
       const p = smoothstep(3.0, 6.8, t);
       const angle = THREE.MathUtils.lerp(-0.24, 0.14, p);
       const dist = THREE.MathUtils.lerp(21.8, 20.8, p);
@@ -341,8 +385,8 @@ const CinematicDirector: React.FC<{
       desiredTarget.set(0, THREE.MathUtils.lerp(-0.4, 0.65, p), 0);
     } else {
       // 第四/五幕：顶星点亮 → 全景拉远并右移主体，为左侧电影大标题留出深邃星海烟花画幅
-      const p = smoothstep(6.8, 9.6, t);
-      const drift = Math.sin((t - 6.8) * 0.45) * 0.45;
+      const p = smoothstep(6.8, 9.8, t);
+      const drift = Math.sin((t - 6.8) * 0.42) * 0.42;
       if (isLandscape) {
         desiredPos.set(
           THREE.MathUtils.lerp(2.9, -4.3 + drift, p),
@@ -355,7 +399,6 @@ const CinematicDirector: React.FC<{
           0
         );
       } else {
-        // 竖屏手机构图：蛋糕居中偏下，标题置于上方深空
         desiredPos.set(
           THREE.MathUtils.lerp(2.5, drift * 0.6, p),
           THREE.MathUtils.lerp(2.8, 3.4, p),
@@ -397,7 +440,6 @@ const SceneContent: React.FC<Props & { setHovered: (h: boolean) => void; introRe
 
   useFrame((_, delta) => {
     if (rotationGroup.current && mode === AppMode.CAKE) {
-      // 展示数字蜡烛时旋转略放缓，方便正面欣赏数字
       const speed = age ? 0.08 : 0.12;
       rotationGroup.current.rotation.y += delta * speed;
     }
@@ -435,7 +477,9 @@ const SceneContent: React.FC<Props & { setHovered: (h: boolean) => void; introRe
         candlesLit={candlesLit}
         revealRef={introRefs.crownStarRevealRef}
       />
-      <IntroRevealGroup revealRef={introRefs.decorRevealRef}>
+
+      {/* 分层错峰显现：甜点糖珠 → 五只小萌蛇 → 拍立得相册 */}
+      <SmoothRevealGroup revealRef={introRefs.ornamentsRevealRef}>
         <Ornaments
           mode={mode}
           audioData={audioData}
@@ -446,6 +490,9 @@ const SceneContent: React.FC<Props & { setHovered: (h: boolean) => void; introRe
           berryColor2={config.berryColor2}
           pearlColor={config.pearlColor}
         />
+      </SmoothRevealGroup>
+
+      <SmoothRevealGroup revealRef={introRefs.snakesRevealRef} liftOffset={-0.65}>
         <ZodiacSnake
           mode={mode}
           audioData={audioData}
@@ -453,10 +500,13 @@ const SceneContent: React.FC<Props & { setHovered: (h: boolean) => void; introRe
           candlesLit={candlesLit}
           onCuteSnakeTap={onCuteSnakeTap}
         />
-        {images.length > 0 && (
+      </SmoothRevealGroup>
+
+      {images.length > 0 && (
+        <SmoothRevealGroup revealRef={introRefs.photosRevealRef}>
           <PhotoGallery handData={handData} setHovered={setHovered} images={images} />
-        )}
-      </IntroRevealGroup>
+        </SmoothRevealGroup>
+      )}
     </group>
   );
 };
@@ -477,13 +527,16 @@ const Experience: React.FC<Props> = (props) => {
 
   const lite = new URLSearchParams(window.location.search).has('lite');
 
-  // 开场演出 60fps 共享进度 ref（避免触发 React 重渲染）
   const timeRef = useRef(introActive ? 0 : 20);
-  const galaxyRevealRef = useRef(introActive ? 0.08 : 1);
+  const galaxyRevealRef = useRef(introActive ? 0.12 : 1);
   const cakeAssembleRef = useRef(introActive ? 0 : 1);
   const ribbonRevealRef = useRef(introActive ? 0 : 1);
   const candlesRevealRef = useRef(introActive ? 0 : 1);
-  const decorRevealRef = useRef(introActive ? 0 : 1);
+  const ornamentsRevealRef = useRef(introActive ? 0 : 1);
+  const snakesRevealRef = useRef(introActive ? 0 : 1);
+  const giftsRevealRef = useRef(introActive ? 0 : 1);
+  const balloonsRevealRef = useRef(introActive ? 0 : 1);
+  const photosRevealRef = useRef(introActive ? 0 : 1);
   const crownStarRevealRef = useRef(introActive ? 0 : 1);
 
   const introRefs = useMemo<IntroRefs>(
@@ -493,7 +546,11 @@ const Experience: React.FC<Props> = (props) => {
       cakeAssembleRef,
       ribbonRevealRef,
       candlesRevealRef,
-      decorRevealRef,
+      ornamentsRevealRef,
+      snakesRevealRef,
+      giftsRevealRef,
+      balloonsRevealRef,
+      photosRevealRef,
       crownStarRevealRef,
     }),
     []
@@ -503,11 +560,11 @@ const Experience: React.FC<Props> = (props) => {
     <div className="w-full h-screen relative" style={{ background: COLOR_PALETTE.bg }}>
       <Canvas
         camera={{ position: [0, 1.9, 22.5], fov: 45 }}
-        gl={{ antialias: false, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.1 }}
+        gl={{ antialias: false, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
         dpr={[1, 2]}
       >
-        <color attach="background" args={['#080512']} />
-        <fog attach="fog" args={['#080512', 28, 82]} />
+        <color attach="background" args={['#05040d']} />
+        <fog attach="fog" args={['#05040d', 30, 88]} />
 
         <VelvetAtmosphere />
 
@@ -522,7 +579,7 @@ const Experience: React.FC<Props> = (props) => {
 
         <CinematicIntroVFX introTimeRef={timeRef} active={introActive} lite={lite} />
 
-        <ambientLight intensity={0.48} />
+        <ambientLight intensity={0.46} />
         <directionalLight position={[-12, 14, -8]} intensity={0.62} color="#e2c4ff" />
         <pointLight position={[10, 5, 11]} intensity={14} distance={42} decay={2} color="#ffbfa3" />
 
@@ -542,25 +599,39 @@ const Experience: React.FC<Props> = (props) => {
 
         <Ground lite={lite} revealRef={galaxyRevealRef} />
 
-        <IntroRevealGroup revealRef={decorRevealRef}>
-          <PartyDecor
-            mode={props.mode}
-            audioData={props.audioData}
-            lite={lite}
-            onGiftBoxTap={props.onGiftBoxTap}
-          />
+        {/* 派对氛围布景：礼盒与许愿瓶先显，气球与暖光灯串随后轻盈升起 */}
+        <PartyDecor
+          mode={props.mode}
+          audioData={props.audioData}
+          lite={lite}
+          onGiftBoxTap={props.onGiftBoxTap}
+          giftsRevealRef={giftsRevealRef}
+          balloonsRevealRef={balloonsRevealRef}
+        />
+
+        <SmoothRevealGroup revealRef={balloonsRevealRef}>
           <ConfettiFall count={lite ? 320 : 900} />
-        </IntroRevealGroup>
+        </SmoothRevealGroup>
+
+        {/* 3D 鎏金星尘手写祝福（吹灭蜡烛后常驻夜空并随操作退入背景 / 星光漂浮模式居中悬停） */}
+        <ParticleCalligraphy
+          mode={props.mode}
+          candlesLit={props.candlesLit}
+          wishTrigger={props.wishTrigger}
+          letterModalOpen={props.letterModalOpen}
+          audioData={props.audioData}
+          lite={lite}
+        />
 
         <Fireworks trigger={fireworkTrigger} lite={lite} />
         <WishStars wishes={wishes} onSelectWish={onSelectWish} />
 
-        <Stars radius={115} depth={52} count={lite ? 1400 : 3800} factor={3.5} saturation={0.32} fade speed={0.45} />
+        <Stars radius={118} depth={56} count={lite ? 1400 : 4000} factor={3.6} saturation={0.35} fade speed={0.45} />
 
         {!lite && (
           <EffectComposer enableNormalPass={false}>
-            <Bloom luminanceThreshold={0.22} mipmapBlur intensity={1.04} radius={0.76} />
-            <Vignette eskil={false} offset={0.18} darkness={0.74} />
+            <Bloom luminanceThreshold={0.28} mipmapBlur intensity={0.94} radius={0.72} />
+            <Vignette eskil={false} offset={0.2} darkness={0.76} />
           </EffectComposer>
         )}
 

@@ -17,6 +17,7 @@ import {
   formatOrdinalAge,
 } from '../lib/shareConfig';
 import { playWishChime } from '../lib/soundEffects';
+import ParticleCalligraphyBanner from './ParticleCalligraphyBanner';
 
 const GOLD = '#ffd89b';
 const PINK = '#ff7aa2';
@@ -143,10 +144,13 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
         }
       `}</style>
 
+      {/* 同图层前景鎏金粒子「Happy Birthday · 生日快乐」：未启封时悬于信封上方持续闪烁，拆封展开后随操作缓缓退入背景 */}
+      <ParticleCalligraphyBanner receded={stage !== 'sealed'} />
+
       {stage !== 'opened' ? (
         /* 未拆封 & 正在翻盖抽信纸：真实 3D 丝绒星光信封（大气放大版） */
         <div
-          className="relative w-full max-w-xl flex flex-col items-center gap-6 select-none"
+          className="relative z-10 w-full max-w-xl flex flex-col items-center gap-5 select-none mt-24 sm:mt-32 md:mt-36 transition-transform duration-700"
           onClick={(e) => e.stopPropagation()}
         >
           {/* 顶部轻柔抬头与关闭按钮 */}
@@ -371,7 +375,7 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
       ) : (
         /* 已拆封展开：大气宽幅高定双层烫金星光信笺 */
         <div
-          className="letter-unfold-anim relative w-full max-w-xl rounded-3xl p-3.5 md:p-4 border"
+          className="letter-unfold-anim relative z-10 w-full max-w-xl rounded-3xl p-3.5 md:p-4 border"
           style={{
             background: 'linear-gradient(155deg, rgba(38, 20, 52, 0.97), rgba(18, 10, 30, 0.98))',
             borderColor: 'rgba(255, 216, 155, 0.56)',

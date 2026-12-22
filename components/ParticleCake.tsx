@@ -833,10 +833,9 @@ const ParticleCake: React.FC<Props> = ({
     }
 
     if (candleGroupRef.current) {
-      candleGroupRef.current.visible = candleReveal > 0.01;
       const targetCandleY = isShattering ? 2.4 : mode === AppMode.FLOAT ? 1.5 + Math.sin(t * 1.4) * 0.35 : 0;
       candleGroupRef.current.position.y = THREE.MathUtils.lerp(candleGroupRef.current.position.y, targetCandleY, dt * 3);
-      candleGroupRef.current.scale.setScalar(Math.max(0.001, candleReveal));
+      candleGroupRef.current.scale.setScalar(Math.max(0.0001, candleReveal));
     }
 
     // 更新吹灭蜡烛后的星光烟尘粒子

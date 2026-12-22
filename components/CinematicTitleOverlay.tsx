@@ -41,7 +41,7 @@ const CinematicTitleOverlay: React.FC<Props> = ({
       )}
 
       {/* 顶部右侧快捷操作：开启音乐 + 跳过开场 */}
-      <div className="absolute top-5 right-5 z-20 flex items-center gap-2.5 pointer-events-auto">
+      <div className="absolute top-5 right-6 z-20 flex items-center gap-2.5 pointer-events-auto">
         {soundBlocked && onUnlockSound && (
           <button
             type="button"
@@ -49,7 +49,7 @@ const CinematicTitleOverlay: React.FC<Props> = ({
               e.stopPropagation();
               onUnlockSound();
             }}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-amber-200/45 bg-black/55 text-amber-100 text-xs tracking-wider backdrop-blur-md hover:border-amber-200/80 hover:bg-black/70 transition-all cursor-pointer animate-pulse"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-amber-200/45 bg-black/55 text-amber-100 text-xs tracking-wider backdrop-blur-md hover:border-amber-200/80 hover:bg-black/70 transition-all cursor-pointer animate-pulse whitespace-nowrap shrink-0"
           >
             <Volume2 size={13} className="text-amber-200" />
             <span>点击开启音乐</span>
@@ -62,7 +62,7 @@ const CinematicTitleOverlay: React.FC<Props> = ({
             e.stopPropagation();
             onSkip();
           }}
-          className="px-4 py-1.5 rounded-full border border-pink-200/35 bg-black/50 text-amber-100/90 text-xs tracking-[0.2em] backdrop-blur-md hover:border-amber-200/75 hover:text-white transition-all cursor-pointer"
+          className="px-4 py-1.5 rounded-full border border-pink-200/35 bg-black/50 text-amber-100/90 text-xs tracking-[0.2em] backdrop-blur-md hover:border-amber-200/75 hover:text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
         >
           {showPoster ? '进入派对 ›' : '跳过开场 ›'}
         </button>

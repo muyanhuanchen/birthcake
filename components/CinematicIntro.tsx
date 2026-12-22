@@ -127,10 +127,41 @@ const smoothstep = (e0: number, e1: number, x: number) => {
 };
 
 /**
- * 电影级开场前导特效（00:00 – 00:04.2）：
+ * 电影级开场前导特效（00:00 – 00:09.2）：
  * 1. 双倾斜交错大星环旋转并向中心极速坍缩（0.0s – 1.75s）
- * 2. 超新星白金耀斑爆发 + 宽银幕双轨横向镜头拉丝光束 + 星尘冲击波（1.6s – 4.2s）
+ * 2. 流星雨划破深空俯冲坠入星河核心（0.75s – 2.15s，复刻第二段视频 00:03 流星坠入）
+ * 3. 超新星白金耀斑爆发 + 宽银幕双轨横向镜头拉丝光束 + 星尘冲击波（1.6s – 4.2s）
+ * 4. 远景零星高空划过流星点缀蛋糕织成过程（3.0s – 8.8s）
  */
+interface MeteorSpec {
+  start: THREE.Vector3;
+  end: THREE.Vector3;
+  startTime: number;
+  duration: number;
+  color: string;
+  tailLen: number;
+}
+
+const METEOR_SPECS: MeteorSpec[] = [
+  // 第一波：俯冲星河中心的 8 颗蓝金彗星流星
+  { start: new THREE.Vector3(-15, 13.5, -5), end: new THREE.Vector3(-0.3, -1.2, 0.2), startTime: 0.78, duration: 1.02, color: '#84dcff', tailLen: 4.8 },
+  { start: new THREE.Vector3(14.5, 14.2, -4), end: new THREE.Vector3(0.4, -1.0, -0.3), startTime: 0.88, duration: 0.96, color: '#ffd88a', tailLen: 5.2 },
+  { start: new THREE.Vector3(-9.5, 15.8, -8), end: new THREE.Vector3(0.1, -0.8, 0.4), startTime: 0.96, duration: 0.88, color: '#ffe8b6', tailLen: 4.4 },
+  { start: new THREE.Vector3(10.8, 15.0, -7), end: new THREE.Vector3(-0.2, -0.6, -0.2), startTime: 1.04, duration: 0.84, color: '#9ee4ff', tailLen: 4.6 },
+  { start: new THREE.Vector3(-18.0, 9.8, -9), end: new THREE.Vector3(-0.4, -1.1, 0.1), startTime: 1.12, duration: 0.78, color: '#ffd480', tailLen: 5.0 },
+  { start: new THREE.Vector3(17.5, 10.2, -8), end: new THREE.Vector3(0.2, -1.3, 0.2), startTime: 1.18, duration: 0.76, color: '#ffbcd8', tailLen: 4.5 },
+  { start: new THREE.Vector3(-4.2, 16.5, -6), end: new THREE.Vector3(0.0, -0.5, 0.0), startTime: 1.24, duration: 0.66, color: '#ffffff', tailLen: 5.4 },
+  { start: new THREE.Vector3(5.6, 16.2, -5), end: new THREE.Vector3(0.0, -0.7, 0.1), startTime: 1.30, duration: 0.62, color: '#ffe09e', tailLen: 4.8 },
+  // 第二波：蛋糕成型期间划过夜空的 5 颗轻盈背景流星
+  { start: new THREE.Vector3(-18, 13.5, -16), end: new THREE.Vector3(-7, 6.2, -14), startTime: 3.1, duration: 1.25, color: '#ffdca0', tailLen: 4.0 },
+  { start: new THREE.Vector3(17, 14.5, -18), end: new THREE.Vector3(6.5, 7.0, -15), startTime: 4.3, duration: 1.2, color: '#9ee4ff', tailLen: 4.2 },
+  { start: new THREE.Vector3(-14, 15.0, -19), end: new THREE.Vector3(-2, 8.8, -16), startTime: 5.6, duration: 1.3, color: '#ffc2dc', tailLen: 3.8 },
+  { start: new THREE.Vector3(19, 12.2, -17), end: new THREE.Vector3(8.5, 5.8, -15), startTime: 6.9, duration: 1.15, color: '#ffe5ad', tailLen: 4.0 },
+  { start: new THREE.Vector3(-16, 14.0, -18), end: new THREE.Vector3(-4.5, 8.2, -15), startTime: 8.2, duration: 1.25, color: '#a8e4ff', tailLen: 4.2 },
+];
+
+const UP_VEC = new THREE.Vector3(0, 1, 0);
+
 const CinematicIntroVFX: React.FC<Props> = ({ introTimeRef, active, lite = false }) => {
   const { gl } = useThree();
   const rootRef = useRef<THREE.Group>(null);
@@ -140,6 +171,10 @@ const CinematicIntroVFX: React.FC<Props> = ({ introTimeRef, active, lite = false
   const flareCoreRef = useRef<THREE.Sprite>(null);
   const flareStarRef = useRef<THREE.Sprite>(null);
   const shockwaveRef = useRef<THREE.Mesh>(null);
+  const meteorRefs = useRef<(THREE.Group | null)[]>([]);
+  const meteorPos = useMemo(() => new THREE.Vector3(), []);
+  const meteorDir = useMemo(() => new THREE.Vector3(), []);
+  const meteorQuat = useMemo(() => new THREE.Quaternion(), []);
 
   const anamorphicTex = useMemo(() => getAnamorphicFlareTexture(), []);
   const haloTex = useMemo(() => getHaloGlowTexture(), []);
@@ -301,7 +336,7 @@ const CinematicIntroVFX: React.FC<Props> = ({ introTimeRef, active, lite = false
 
   useFrame(() => {
     const t = introTimeRef.current;
-    const isVisible = active && t >= 0 && t < 4.5;
+    const isVisible = active && t >= 0 && t < 9.8;
     if (rootRef.current) {
       rootRef.current.visible = isVisible;
     }
@@ -310,6 +345,29 @@ const CinematicIntroVFX: React.FC<Props> = ({ introTimeRef, active, lite = false
     const pr = gl.getPixelRatio();
     ringMat.uniforms.uPixelRatio.value = pr;
     burstMat.uniforms.uPixelRatio.value = pr;
+
+    // 0. 更新俯冲流星雨与远景划空流星
+    for (let i = 0; i < METEOR_SPECS.length; i++) {
+      const mGroup = meteorRefs.current[i];
+      if (!mGroup) continue;
+      const spec = METEOR_SPECS[i];
+      const localT = (t - spec.startTime) / spec.duration;
+      if (localT <= 0 || localT >= 1) {
+        mGroup.visible = false;
+        continue;
+      }
+      mGroup.visible = true;
+      const ease = 1 - Math.pow(1 - localT, 1.6);
+      meteorPos.lerpVectors(spec.start, spec.end, ease);
+      meteorDir.subVectors(spec.end, spec.start).normalize();
+      meteorQuat.setFromUnitVectors(UP_VEC, meteorDir);
+
+      mGroup.position.copy(meteorPos);
+      mGroup.quaternion.copy(meteorQuat);
+      const fade = Math.sin(localT * Math.PI);
+      const scaleLen = 0.45 + fade * 0.85;
+      mGroup.scale.set(0.65 + fade * 0.45, scaleLen, 0.65 + fade * 0.45);
+    }
 
     // 1. 星环淡入（0–0.45s）、旋转巡航（0.45–1.15s）、极速内收坍缩（1.15–1.72s）
     const ringFadeIn = smoothstep(0.0, 0.45, t);
@@ -454,6 +512,48 @@ const CinematicIntroVFX: React.FC<Props> = ({ introTimeRef, active, lite = false
 
       {/* 爆发星尘粒子云 */}
       <points geometry={burstGeo} material={burstMat} frustumCulled={false} />
+
+      {/* 俯冲星河流星雨 + 远景划空流星 */}
+      {METEOR_SPECS.map((m, idx) => (
+        <group key={idx} ref={(el) => { meteorRefs.current[idx] = el; }} visible={false}>
+          {/* 细长锥形流星光尾（沿 -Y 拖曳） */}
+          <mesh position={[0, -m.tailLen * 0.5, 0]}>
+            <coneGeometry args={[0.085, m.tailLen, 6, 1, true]} />
+            <meshBasicMaterial
+              color={m.color}
+              transparent
+              opacity={0.72}
+              side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+          {/* 流星高亮星核 */}
+          <sprite scale={[1.1, 1.1, 1]}>
+            <spriteMaterial
+              map={haloTex}
+              color={m.color}
+              transparent
+              opacity={0.92}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
+          <sprite scale={[0.62, 0.62, 1]}>
+            <spriteMaterial
+              map={eightTex}
+              color="#ffffff"
+              transparent
+              opacity={1.0}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
+        </group>
+      ))}
     </group>
   );
 };

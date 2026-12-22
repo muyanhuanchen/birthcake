@@ -17,7 +17,7 @@ const GALAXY_VERTEX_SHADER = /* glsl */ `
   attribute float aSize;
   attribute float aPhase;
   attribute float aStrength;
-  attribute float aIsRing;
+  attribute float aBand;
   attribute vec3 aColor;
 
   uniform float uTime;
@@ -26,61 +26,59 @@ const GALAXY_VERTEX_SHADER = /* glsl */ `
 
   varying vec3 vColor;
   varying float vAlpha;
-  varying float vIsRing;
+  varying float vBand;
 
   void main() {
-    // 差速旋转：内圈更快、外圈优雅慢旋，形成真实双旋臂漩涡动势
-    float speed = aIsRing > 0.5 ? 0.34 : (0.19 / (0.38 + aRadius * 0.085));
+    // 差速旋转：内环轻快流转、外圈星海宏大缓旋
+    float speed = aBand > 1.5 ? 0.28 : (0.22 / (0.35 + aRadius * 0.08));
     float angle = aAngle + uTime * speed;
 
-    // 开场星河展开：从紧缩微光核心迅速铺展成宏大双旋星系
-    float radialExpand = mix(0.24, 1.0, smoothstep(0.0, 1.0, uReveal));
+    // 开场星河由内向外优雅舒展
+    float radialExpand = mix(0.28, 1.0, smoothstep(0.0, 1.0, uReveal));
     float r = aRadius * radialExpand;
-    float swirlTwist = (1.0 - radialExpand) * 2.8;
+    float swirlTwist = (1.0 - radialExpand) * 2.4;
     float finalAngle = angle + swirlTwist;
 
-    // 轻微波浪起伏（让星海有立体星云厚度）
-    float wave = aIsRing > 0.5
-      ? sin(finalAngle * 4.0 + uTime * 1.4 + aPhase) * 0.05
-      : sin(r * 0.45 - uTime * 0.7 + aPhase) * 0.085;
+    // 轻微波浪起伏营造真实星云盘厚度
+    float wave = sin(r * 0.48 - uTime * 0.65 + aPhase) * (aBand > 1.5 ? 0.035 : 0.075);
 
     vec3 pos = vec3(cos(finalAngle) * r, aHeight + wave, sin(finalAngle) * r);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float twinkle = 0.64 + 0.36 * sin(uTime * (aIsRing > 0.5 ? 3.8 : 2.5) + aPhase);
-    float glint = pow(max(0.0, sin(uTime * 1.9 + aPhase * 1.7)), 10.0);
-    float edgeFade = aIsRing > 0.5 ? 1.0 : clamp(1.0 - smoothstep(17.5, 27.5, aRadius), 0.14, 1.0);
+    float twinkle = 0.66 + 0.34 * sin(uTime * (aBand > 1.5 ? 3.2 : 2.3) + aPhase);
+    float glint = pow(max(0.0, sin(uTime * 1.8 + aPhase * 1.7)), 10.0);
+    float edgeFade = clamp(1.0 - smoothstep(19.5, 29.0, aRadius), 0.16, 1.0);
 
-    // 00:00 开场远景时保留微弱蓝金旋涡隐现，爆发后瞬间提亮
-    float revealAlpha = aIsRing > 0.5
-      ? smoothstep(0.18, 0.72, uReveal)
-      : mix(0.22, 1.0, smoothstep(0.0, 0.85, uReveal));
+    // 00:00 开场时保留清晰而深邃的蓝金旋涡铺底，耀斑后瞬间明亮展开
+    float revealAlpha = aBand > 1.5
+      ? smoothstep(0.12, 0.78, uReveal)
+      : mix(0.32, 1.0, smoothstep(0.0, 0.82, uReveal));
 
     float dist = max(4.5, -mvPosition.z);
-    float sizeScale = aSize * uPixelRatio * (265.0 / dist) * (0.9 + twinkle * 0.22 + glint * 0.55);
-    gl_PointSize = clamp(sizeScale, 1.1, aIsRing > 0.5 ? 18.0 : 15.0);
+    float sizeScale = aSize * uPixelRatio * (275.0 / dist) * (0.9 + twinkle * 0.22 + glint * 0.52);
+    gl_PointSize = clamp(sizeScale, 1.2, 14.5);
 
-    vColor = aColor * (1.0 + glint * 0.55 + (aIsRing > 0.5 ? 0.35 : 0.0));
-    vAlpha = clamp(aStrength * twinkle * edgeFade * revealAlpha, 0.0, 1.0);
-    vIsRing = aIsRing;
+    vColor = aColor * (1.08 + glint * 0.52);
+    vAlpha = clamp(aStrength * twinkle * edgeFade * revealAlpha, 0.0, 0.92);
+    vBand = aBand;
   }
 `;
 
 const GALAXY_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vColor;
   varying float vAlpha;
-  varying float vIsRing;
+  varying float vBand;
 
   void main() {
     vec2 uv = gl_PointCoord - 0.5;
     float d = length(uv);
     if (d > 0.5) discard;
 
-    float core = exp(-d * d * 24.0);
-    float halo = exp(-d * d * 6.2) * (vIsRing > 0.5 ? 0.68 : 0.48);
-    vec3 col = mix(vColor, vec3(1.0, 0.99, 0.96), core * (vIsRing > 0.5 ? 0.65 : 0.38));
+    float core = exp(-d * d * 28.0);
+    float halo = exp(-d * d * 7.2) * 0.42;
+    vec3 col = mix(vColor, vec3(1.0, 0.985, 0.94), core * 0.45);
 
     gl_FragColor = vec4(col, (core + halo) * vAlpha);
   }
@@ -104,28 +102,27 @@ const HALO_RING_FRAGMENT_SHADER = /* glsl */ `
     float r = length(p);
     if (r > 1.0) discard;
 
-    // 中央高亮白金能量环（精准托在底层蛋糕外缘，对应视频 00:03 & 00:15–00:19 的刺眼白金光环）
-    float ringRadius = 0.52;
-    float distToRing = abs(r - ringRadius);
-    float sharpCore = exp(-pow(distToRing / 0.055, 2.0));
-    float softBloom = exp(-pow(distToRing / 0.16, 2.0)) * 0.52;
-    float innerWash = exp(-pow(r / 0.42, 2.0)) * 0.24;
-
+    // 精致克制的双层流金细光环（避免过曝糊白，凸显清晰颗粒感与蓝金星河对比）
     float angle = atan(p.y, p.x);
-    float shimmer = 0.88 + 0.12 * sin(angle * 3.0 - uTime * 1.6) * cos(angle * 2.0 + uTime * 1.1);
+    float ring1 = exp(-pow((r - 0.48) / 0.022, 2.0));
+    float ring2 = exp(-pow((r - 0.64) / 0.032, 2.0)) * 0.45;
+    float softGlow = exp(-pow((r - 0.48) / 0.11, 2.0)) * 0.24;
+    float innerWash = exp(-pow(r / 0.38, 2.0)) * 0.14;
 
-    vec3 ringCol = mix(vec3(0.68, 0.88, 1.0), vec3(1.0, 0.96, 0.86), sharpCore * 0.72 + 0.22);
-    vec3 centerCol = vec3(1.0, 0.82, 0.58);
-    vec3 finalCol = ringCol * (sharpCore * 1.35 + softBloom) + centerCol * innerWash;
+    float shimmer = 0.84 + 0.16 * sin(angle * 3.0 - uTime * 1.45) * cos(angle * 2.0 + uTime * 0.95);
 
-    float alpha = (sharpCore * 0.86 + softBloom * 0.55 + innerWash) * shimmer * smoothstep(0.15, 0.75, uReveal);
-    gl_FragColor = vec4(finalCol, clamp(alpha, 0.0, 0.95));
+    vec3 goldCol = vec3(1.0, 0.86, 0.58);
+    vec3 blueCol = vec3(0.55, 0.82, 1.0);
+    vec3 finalCol = goldCol * (ring1 * 0.72 + softGlow + innerWash) + blueCol * (ring2 * 0.65);
+
+    float alpha = (ring1 * 0.54 + ring2 * 0.36 + softGlow * 0.38 + innerWash) * shimmer * smoothstep(0.12, 0.75, uReveal);
+    gl_FragColor = vec4(finalCol, clamp(alpha, 0.0, 0.62));
   }
 `;
 
 /**
- * 鎏金星河 · 双旋臂星系漩涡底座
- * 复刻视频 00:03 & 00:10–00:19：蓝金双旋星系 + 蛋糕底座中央高亮白金光环 + 柔和星轨弧光
+ * 鎏金星河 · 蓝金双旋 + 同心星环星系漩涡底座
+ * 融合两段视频精华：清晰璀璨的鎏金/冰蓝双旋臂星海 + 多重同心星轨颗粒环，克制而不刺眼
  */
 const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
   const { gl } = useThree();
@@ -133,8 +130,8 @@ const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
   const warmPoolRef = useRef<THREE.Mesh>(null);
   const haloTex = useMemo(() => getHaloGlowTexture(), []);
 
-  const galaxyCount = lite ? 3400 : 11500;
-  const ringHaloRadius = CAKE_BASE_RADIUS + 0.65;
+  const galaxyCount = lite ? 4200 : 14500;
+  const ringHaloRadius = CAKE_BASE_RADIUS + 0.75;
 
   const galaxyGeo = useMemo(() => {
     const geom = new THREE.BufferGeometry();
@@ -145,87 +142,99 @@ const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
     const sizes = new Float32Array(galaxyCount);
     const phases = new Float32Array(galaxyCount);
     const strengths = new Float32Array(galaxyCount);
-    const isRingArr = new Float32Array(galaxyCount);
+    const bands = new Float32Array(galaxyCount);
     const colors = new Float32Array(galaxyCount * 3);
 
-    // 蓝金双旋调色板（精确呼应视频蓝金星河，同时融入微暖香槟玫瑰过渡）
-    const blueDeep = new THREE.Color('#4ca8ff');
-    const blueCyan = new THREE.Color('#84daff');
-    const iceWhite = new THREE.Color('#e6f6ff');
-    const goldRich = new THREE.Color('#ffd076');
-    const goldCream = new THREE.Color('#ffe8b6');
-    const warmWhite = new THREE.Color('#fffaf0');
-    const roseAccent = new THREE.Color('#ffaccb');
+    const blueDeep = new THREE.Color('#3b9bff');
+    const blueCyan = new THREE.Color('#7cd6ff');
+    const iceWhite = new THREE.Color('#dff4ff');
+    const goldRich = new THREE.Color('#ffbe55');
+    const goldWarm = new THREE.Color('#ffdf94');
+    const warmWhite = new THREE.Color('#fff6e2');
+    const roseAccent = new THREE.Color('#ffa2c6');
 
-    const ringParticleCount = Math.floor(galaxyCount * 0.24);
-    const armParticleCount = Math.floor(galaxyCount * 0.62);
-
+    const concentricCount = Math.floor(galaxyCount * 0.32); // 同心璀璨星尘环带（呼应第二段视频）
+    const armCount = Math.floor(galaxyCount * 0.52);        // 蓝金双旋臂漩涡（呼应第一段视频）
     const tmp = new THREE.Color();
+
+    // 4 道清晰错落的同心璀璨星海环半径
+    const ringRadii = [
+      CAKE_BASE_RADIUS + 0.72,
+      CAKE_BASE_RADIUS + 2.95,
+      CAKE_BASE_RADIUS + 5.9,
+      CAKE_BASE_RADIUS + 9.8,
+    ];
 
     for (let i = 0; i < galaxyCount; i++) {
       let r = 0;
       let a = 0;
       let h = 0;
       let size = 0.1;
-      let strength = 0.7;
-      let isRing = 0;
+      let strength = 0.65;
+      let band = 0;
 
-      if (i < ringParticleCount) {
-        // 1. 中央高亮白金光环粒子带（紧贴蛋糕底座外沿）
-        isRing = 1;
-        const gaussian = (Math.random() + Math.random() + Math.random() - 1.5) * 0.75;
-        r = ringHaloRadius + gaussian * 0.95;
+      if (i < concentricCount) {
+        // 1. 4 道清晰闪烁的同心蓝金星尘环（颗粒感鲜明、不过曝）
+        band = 2;
+        const ringIdx = i % ringRadii.length;
+        const baseR = ringRadii[ringIdx];
+        const spread = (Math.random() + Math.random() + Math.random() - 1.5) * (0.48 + ringIdx * 0.36);
+        r = baseR + spread;
         a = Math.random() * Math.PI * 2;
-        h = (Math.random() - 0.5) * 0.26;
-        size = 0.085 + Math.pow(Math.random(), 2.2) * 0.2;
-        strength = 0.55 + Math.random() * 0.45;
+        h = -0.15 + (Math.random() - 0.5) * 0.24;
+        size = 0.068 + Math.pow(Math.random(), 2.3) * 0.16;
+        strength = (ringIdx === 0 ? 0.56 : 0.68) * (0.52 + 0.48 * Math.random());
 
+        const isGoldRing = ringIdx % 2 === 0;
         const pick = Math.random();
-        if (pick < 0.52) tmp.copy(warmWhite);
-        else if (pick < 0.78) tmp.copy(goldCream);
-        else if (pick < 0.94) tmp.copy(iceWhite);
-        else tmp.copy(roseAccent);
-      } else if (i < ringParticleCount + armParticleCount) {
-        // 2. 蓝金双旋臂星系主涡流（2 条主旋臂 + 柔和太极式内旋交织）
-        const armIdx = i % 2; // 0 = 鎏金主旋臂, 1 = 星河冰蓝主旋臂
-        const t = Math.pow(Math.random(), 0.86);
-        r = 1.15 + t * 23.8;
-        // 对数感螺旋缠绕角
-        const spiralAngle = armIdx * Math.PI + Math.pow(r, 0.74) * 0.54;
-        // 越往外旋臂越宽阔舒展
-        const armSpread = (Math.random() + Math.random() - 1.0) * (0.48 + t * 0.78);
+        if (isGoldRing) {
+          if (pick < 0.55) tmp.copy(goldWarm).lerp(goldRich, Math.random() * 0.7);
+          else if (pick < 0.82) tmp.copy(warmWhite);
+          else tmp.copy(blueCyan);
+        } else {
+          if (pick < 0.56) tmp.copy(blueCyan).lerp(blueDeep, Math.random() * 0.65);
+          else if (pick < 0.82) tmp.copy(iceWhite);
+          else tmp.copy(goldWarm);
+        }
+      } else if (i < concentricCount + armCount) {
+        // 2. 蓝金双旋臂星系主涡流
+        band = 1;
+        const armIdx = i % 2;
+        const t = Math.pow(Math.random(), 0.84);
+        r = 1.6 + t * 25.2;
+        const spiralAngle = armIdx * Math.PI + Math.pow(r, 0.72) * 0.56;
+        const armSpread = (Math.random() + Math.random() - 1.0) * (0.42 + t * 0.74);
         a = spiralAngle + armSpread;
-        h = -0.34 + (Math.random() - 0.5) * (0.34 + (1 - t) * 0.36);
-        size = 0.068 + Math.pow(Math.random(), 2.4) * 0.19;
-        strength = (0.36 + 0.62 * Math.random()) * (1.0 - Math.abs(armSpread) * 0.35);
+        h = -0.32 + (Math.random() - 0.5) * (0.32 + (1 - t) * 0.34);
+        size = 0.072 + Math.pow(Math.random(), 2.3) * 0.19;
+        strength = (0.46 + 0.54 * Math.random()) * (1.0 - Math.abs(armSpread) * 0.32);
 
         if (armIdx === 0) {
-          // 鎏金旋臂（内暖白金 → 外琥珀金，点缀少量粉金）
           const mixFactor = Math.random();
-          if (mixFactor < 0.12 && r < 11) {
-            tmp.copy(roseAccent).lerp(goldCream, 0.35);
+          if (mixFactor < 0.1 && r < 11) {
+            tmp.copy(roseAccent).lerp(goldWarm, 0.4);
           } else {
-            tmp.copy(goldCream).lerp(goldRich, t * 0.75 + mixFactor * 0.25);
+            tmp.copy(goldWarm).lerp(goldRich, t * 0.72 + mixFactor * 0.28);
           }
-          if (Math.random() < 0.14) tmp.lerp(warmWhite, 0.65);
+          if (Math.random() < 0.14) tmp.lerp(warmWhite, 0.55);
         } else {
-          // 星河蓝旋臂（内冰白青 → 外深星蓝）
-          tmp.copy(blueCyan).lerp(blueDeep, t * 0.7 + Math.random() * 0.3);
-          if (Math.random() < 0.18) tmp.lerp(iceWhite, 0.65);
+          tmp.copy(blueCyan).lerp(blueDeep, t * 0.68 + Math.random() * 0.32);
+          if (Math.random() < 0.18) tmp.lerp(iceWhite, 0.6);
         }
       } else {
-        // 3. 外围广阔星海弥散尘埃（把星河铺满整个全景地平线）
+        // 3. 外围广阔星海弥散尘埃
+        band = 0;
         const t = Math.pow(Math.random(), 0.72);
-        r = 2.4 + t * 25.0;
+        r = 2.8 + t * 26.2;
         a = Math.random() * Math.PI * 2;
-        h = -0.52 + (Math.random() - 0.5) * 0.95;
+        h = -0.48 + (Math.random() - 0.5) * 0.88;
         size = 0.055 + Math.pow(Math.random(), 2.6) * 0.15;
-        strength = 0.22 + 0.44 * Math.random();
+        strength = 0.26 + 0.44 * Math.random();
 
         const pick = Math.random();
-        if (pick < 0.44) tmp.copy(goldRich).lerp(goldCream, Math.random());
-        else if (pick < 0.84) tmp.copy(blueDeep).lerp(blueCyan, Math.random());
-        else if (pick < 0.94) tmp.copy(warmWhite);
+        if (pick < 0.46) tmp.copy(goldRich).lerp(goldWarm, Math.random());
+        else if (pick < 0.86) tmp.copy(blueDeep).lerp(blueCyan, Math.random());
+        else if (pick < 0.95) tmp.copy(warmWhite);
         else tmp.copy(roseAccent);
       }
 
@@ -239,7 +248,7 @@ const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
       sizes[i] = size;
       phases[i] = Math.random() * Math.PI * 2;
       strengths[i] = strength;
-      isRingArr[i] = isRing;
+      bands[i] = band;
 
       colors[i * 3] = tmp.r;
       colors[i * 3 + 1] = tmp.g;
@@ -253,10 +262,10 @@ const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
     geom.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     geom.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
     geom.setAttribute('aStrength', new THREE.BufferAttribute(strengths, 1));
-    geom.setAttribute('aIsRing', new THREE.BufferAttribute(isRingArr, 1));
+    geom.setAttribute('aBand', new THREE.BufferAttribute(bands, 1));
     geom.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
     return geom;
-  }, [galaxyCount, ringHaloRadius]);
+  }, [galaxyCount]);
 
   const galaxyMat = useMemo(
     () =>
@@ -302,15 +311,15 @@ const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
     };
   }, [galaxyGeo, galaxyMat, haloRingMat]);
 
-  // 7 道旋转星轨流光弧（香槟金 + 星河蓝 + 玫瑰粉交错）
+  // 7 道纤细旋转星轨流光弧（鎏金 + 星蓝 + 柔粉交错）
   const orbitalArcs = useMemo(() => {
-    const arcColors = ['#ffe0a3', '#8ed8ff', '#ff9ec2'];
+    const arcColors = ['#ffd98e', '#74ceff', '#ff9ec2'];
     return Array.from({ length: 7 }, (_, i) => {
-      const innerR = CAKE_BASE_RADIUS * 0.86 + i * 1.18;
-      const thickness = Math.max(0.018, 0.038 - i * 0.0025);
-      const arcLen = 1.15 + i * 0.16;
+      const innerR = CAKE_BASE_RADIUS * 0.92 + i * 1.45;
+      const thickness = Math.max(0.016, 0.032 - i * 0.002);
+      const arcLen = 1.2 + i * 0.18;
       const color = arcColors[i % arcColors.length];
-      const opacity = (i % 2 === 0 ? 0.3 : 0.24) / (1 + i * 0.24);
+      const opacity = (i % 2 === 0 ? 0.34 : 0.28) / (1 + i * 0.22);
       const speed = 0.2 * (1.7 - i * 0.14);
       const initialRot = i * 1.68;
       const yOffset = -i * 0.035;
@@ -338,39 +347,39 @@ const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
 
     if (warmPoolRef.current) {
       const mat = warmPoolRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = (0.36 + Math.sin(t * 1.25) * 0.05) * reveal;
+      mat.opacity = (0.24 + Math.sin(t * 1.25) * 0.04) * reveal;
     }
   });
 
-  const haloPlaneSize = ringHaloRadius * 3.85;
+  const haloPlaneSize = ringHaloRadius * 4.1;
 
   return (
     <group position={[0, CAKE_BASE_Y - 0.14, 0]}>
-      {/* 中央高亮白金光环（Shader 实现平滑刺眼白金辉光，对应视频底座光环） */}
+      {/* 精致克制的双层流金冰蓝星环底辉 */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} material={haloRingMat}>
         <planeGeometry args={[haloPlaneSize, haloPlaneSize]} />
       </mesh>
 
-      {/* 蛋糕正下方温暖香槟琥珀余晖 */}
+      {/* 蛋糕正下方柔和香槟暖底光 */}
       <mesh ref={warmPoolRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <planeGeometry args={[CAKE_BASE_RADIUS * 3.4, CAKE_BASE_RADIUS * 3.4]} />
+        <planeGeometry args={[CAKE_BASE_RADIUS * 3.1, CAKE_BASE_RADIUS * 3.1]} />
         <meshBasicMaterial
           map={haloTex}
-          color="#ffc27a"
+          color="#ffb966"
           transparent
-          opacity={0.36}
+          opacity={0.24}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
         />
       </mesh>
 
-      {/* 外圈星河冰蓝底雾，呼应双旋臂星海氛围 */}
+      {/* 外圈星河蓝底雾 */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, 0]}>
-        <planeGeometry args={[CAKE_BASE_RADIUS * 7.2, CAKE_BASE_RADIUS * 7.2]} />
+        <planeGeometry args={[CAKE_BASE_RADIUS * 7.8, CAKE_BASE_RADIUS * 7.8]} />
         <meshBasicMaterial
           map={haloTex}
-          color="#4f8ed8"
+          color="#3575cc"
           transparent
           opacity={0.14}
           blending={THREE.AdditiveBlending}
@@ -379,7 +388,7 @@ const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
         />
       </mesh>
 
-      {/* 7 道旋转的香槟金 / 星河蓝 / 玫瑰粉星轨弧光 */}
+      {/* 7 道旋转星轨流光弧 */}
       {orbitalArcs.map((arc, i) => (
         <mesh
           key={i}
@@ -400,7 +409,7 @@ const Ground: React.FC<Props> = ({ lite = false, revealRef }) => {
         </mesh>
       ))}
 
-      {/* 11,500 颗鎏金蓝金双旋星系粒子 */}
+      {/* 14,500 颗鎏金蓝金双旋与同心星环粒子 */}
       <points geometry={galaxyGeo} material={galaxyMat} frustumCulled={false} />
     </group>
   );

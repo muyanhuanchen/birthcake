@@ -80,12 +80,11 @@ const CrownStar: React.FC<Props> = ({ mode, audioData, handData, candlesLit, rev
     const vis = visRef.current * introReveal;
 
     if (rootRef.current) {
-      rootRef.current.visible = vis > 0.01;
-      if (!rootRef.current.visible) return;
       const hoverY = CAKE_TOP_Y + 4.18 + Math.sin(t * 1.55) * 0.14 + (mode === AppMode.FLOAT ? 1.4 : 0);
       rootRef.current.position.set(0, hoverY, 0);
       const pop = 0.2 + 0.8 * Math.min(1, introReveal * 1.15) + ignitedFlashRef.current * 0.35;
-      rootRef.current.scale.setScalar(Math.max(0.001, vis * pop));
+      rootRef.current.scale.setScalar(Math.max(0.0001, vis * pop));
+      if (vis <= 0.01) return;
     }
 
     if (starGroupRef.current) {

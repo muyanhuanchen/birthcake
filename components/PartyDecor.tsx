@@ -12,6 +12,10 @@ interface Props {
   audioData: AudioData;
   lite?: boolean;
   onGiftBoxTap?: (surprise: string, triggerFirework?: boolean) => void;
+  /** 开场底座礼盒与许愿瓶渐显进度 ref（0..1，常态交互为 1） */
+  giftsRevealRef?: React.MutableRefObject<number>;
+  /** 开场气球与灯串缓升渐显进度 ref（0..1，常态交互为 1） */
+  balloonsRevealRef?: React.MutableRefObject<number>;
 }
 
 /** 高精度丝滑氦气球轮廓（64×64 样条曲面，边缘与清漆高光完全圆润无折角） */
@@ -1263,8 +1267,16 @@ const MeteorsAndButterflies: React.FC<{
  * - 3. 底座星尘托盘周边的精致丝绒礼盒群 + 萤火许愿玻璃瓶
  * - 4. 偶发许愿流星 + 绕蛋糕飞舞的星光小蝴蝶
  */
-const PartyDecor: React.FC<Props> = ({ mode, audioData, lite = false, onGiftBoxTap }) => {
+const PartyDecor: React.FC<Props> = ({
+  mode,
+  audioData,
+  lite = false,
+  onGiftBoxTap,
+  giftsRevealRef,
+  balloonsRevealRef,
+}) => {
   const balloonRefs = useRef<(THREE.Group | null)[]>([]);
+  const balloonClusterRef = useRef<THREE.Group>(null);
   const platterGroupRef = useRef<THREE.Group>(null);
   const burstIdRef = useRef(1);
 
@@ -1419,13 +1431,26 @@ const PartyDecor: React.FC<Props> = ({ mode, audioData, lite = false, onGiftBoxT
     });
 
     if (platterGroupRef.current) {
+      const gRev = giftsRevealRef ? THREE.MathUtils.clamp(giftsRevealRef.current, 0, 1) : 1;
+      const gEase = 1 - Math.pow(1 - gRev, 3);
       const targetY = isFloat ? -1.4 : 0;
       platterGroupRef.current.position.y = THREE.MathUtils.lerp(platterGroupRef.current.position.y, targetY, dt * 2.4);
+      // 保持 visible 恒为 true，仅用极小缩放隐藏以彻底消除首次显现时的 GPU 着色器编译卡顿
+      platterGroupRef.current.scale.setScalar(Math.max(0.0001, gEase));
+    }
+
+    if (balloonClusterRef.current) {
+      const bRev = balloonsRevealRef ? THREE.MathUtils.clamp(balloonsRevealRef.current, 0, 1) : 1;
+      const bEase = 1 - Math.pow(1 - bRev, 3);
+      balloonClusterRef.current.scale.setScalar(Math.max(0.0001, bEase));
+      balloonClusterRef.current.position.y = (1 - bEase) * -4.8;
     }
   });
 
   return (
     <group>
+      {/* 1 & 2 & 4. 气球、后景暖光灯串与星光蝴蝶：开场后期由下方轻盈升起 */}
+      <group ref={balloonClusterRef}>
       {/* 1. 梦幻印花波波球与立体爱心铝膜气球群（点击戳破绽放星尘 + 新气球从下方缓缓升起） */}
       <group>
         {activeBalloons.map((b, idx) => (
@@ -1582,7 +1607,11 @@ const PartyDecor: React.FC<Props> = ({ mode, audioData, lite = false, onGiftBoxT
       {/* 2. 后景微垂暖光灯串弧线 + 电影感柔焦光斑 Bokeh */}
       <FairyLightsAndBokeh audioData={audioData} haloTex={haloTex} dotTex={dotTex} lite={lite} />
 
-      {/* 3. 底座星尘托盘周边：可拆盲盒丝绒礼盒 + 萤火许愿玻璃瓶 */}
+      {/* 4. 偶发许愿流星 + 绕蛋糕飞舞的星光小蝴蝶 */}
+      <MeteorsAndButterflies haloTex={haloTex} crossTex={crossTex} />
+      </group>
+
+      {/* 3. 底座星尘托盘周边：可拆盲盒丝绒礼盒 + 萤火许愿玻璃瓶（独立分步显现） */}
       <group ref={platterGroupRef}>
         {GIFT_BOXES.map((box) => (
           <VelvetGiftBox
@@ -1597,9 +1626,6 @@ const PartyDecor: React.FC<Props> = ({ mode, audioData, lite = false, onGiftBoxT
           <FireflyWishJar key={jar.id} spec={jar} jarGeo={jarGeo} haloTex={haloTex} dotTex={dotTex} />
         ))}
       </group>
-
-      {/* 4. 偶发许愿流星 + 绕蛋糕飞舞的星光小蝴蝶 */}
-      <MeteorsAndButterflies haloTex={haloTex} crossTex={crossTex} />
     </group>
   );
 };
