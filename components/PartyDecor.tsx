@@ -5,12 +5,13 @@ import { CAKE_BASE_Y } from '../constants';
 import { AppMode, AudioData } from '../types';
 import { getCrossStarTexture, getHaloGlowTexture, getSoftDotTexture } from '../lib/starTextures';
 import { BalloonPatternKind, getBalloonPatternTexture } from '../lib/patisserieTextures';
-import { playBalloonPop } from '../lib/soundEffects';
+import { playBalloonPop, playWishChime } from '../lib/soundEffects';
 
 interface Props {
   mode: AppMode;
   audioData: AudioData;
   lite?: boolean;
+  onGiftBoxTap?: (surprise: string, triggerFirework?: boolean) => void;
 }
 
 /** 高精度丝滑氦气球轮廓（64×64 样条曲面，边缘与清漆高光完全圆润无折角） */
@@ -335,21 +336,87 @@ interface GiftBoxSpec {
   boxColor: string;
   lidColor: string;
   ribbonColor: string;
+  surprise: string;
+  triggersFirework?: boolean;
 }
 
 const GIFT_BOXES: GiftBoxSpec[] = [
-  // 左前丝绒礼盒组（大小叠搭）
-  { id: 'g-l1', position: [-6.45, CAKE_BASE_Y - 0.12, 3.05], size: [1.32, 0.98, 1.32], rotY: 0.42, boxColor: '#56245e', lidColor: '#662c6e', ribbonColor: '#f5cf86' },
-  { id: 'g-l2', position: [-5.45, CAKE_BASE_Y - 0.12, 4.18], size: [0.88, 0.68, 0.88], rotY: -0.28, boxColor: '#c96288', lidColor: '#d97298', ribbonColor: '#fff2dc' },
-  { id: 'g-l3', position: [-6.42, CAKE_BASE_Y - 0.12 + 0.98, 3.02], size: [0.76, 0.56, 0.76], rotY: 0.85, boxColor: '#f0dac2', lidColor: '#f8e6d2', ribbonColor: '#e26a95' },
+  // 左前丝绒礼盒组（各自独立坐落于星尘托盘，每个都可自由掀盖拆盲盒！）
+  {
+    id: 'g-l1',
+    position: [-6.45, CAKE_BASE_Y - 0.12, 3.05],
+    size: [1.32, 0.98, 1.32],
+    rotY: 0.42,
+    boxColor: '#56245e',
+    lidColor: '#662c6e',
+    ribbonColor: '#f5cf86',
+    surprise: '🍜 拆开礼盒：获得「全年快乐干饭券」· 以后一起吃更多好吃的，怎么吃都不长胖 ✨',
+  },
+  {
+    id: 'g-l2',
+    position: [-5.45, CAKE_BASE_Y - 0.12, 4.18],
+    size: [0.88, 0.68, 0.88],
+    rotY: -0.28,
+    boxColor: '#c96288',
+    lidColor: '#d97298',
+    ribbonColor: '#fff2dc',
+    surprise: '🏔️ 拆开礼盒：获得「说走就走看风景通行证」· 下一站一起去更美的地方看世界 ✨',
+  },
+  {
+    id: 'g-l3',
+    position: [-7.55, CAKE_BASE_Y - 0.12, 2.28],
+    size: [0.78, 0.58, 0.78],
+    rotY: 0.82,
+    boxColor: '#f0dac2',
+    lidColor: '#f8e6d2',
+    ribbonColor: '#e26a95',
+    surprise: '📷 拆开礼盒：获得「摄影师技术升级承诺」· 保证以后给你越拍越好看，绝不再翻车 ✨',
+  },
 
   // 右前丝绒礼盒组
-  { id: 'g-r1', position: [6.4, CAKE_BASE_Y - 0.12, 3.25], size: [1.26, 0.92, 1.18], rotY: -0.48, boxColor: '#b9537b', lidColor: '#cb628c', ribbonColor: '#f7d58e' },
-  { id: 'g-r2', position: [5.38, CAKE_BASE_Y - 0.12, 4.35], size: [0.86, 0.64, 0.86], rotY: 0.34, boxColor: '#4c2156', lidColor: '#5c2a68', ribbonColor: '#f8d898' },
+  {
+    id: 'g-r1',
+    position: [6.4, CAKE_BASE_Y - 0.12, 3.25],
+    size: [1.26, 0.92, 1.18],
+    rotY: -0.48,
+    boxColor: '#b9537b',
+    lidColor: '#cb628c',
+    ribbonColor: '#f7d58e',
+    surprise: '🌬️ 拆开礼盒：获得「自在如风自由卡」· 愿所有烦恼自动清零，永远轻松明媚 ✨',
+  },
+  {
+    id: 'g-r2',
+    position: [5.38, CAKE_BASE_Y - 0.12, 4.35],
+    size: [0.86, 0.64, 0.86],
+    rotY: 0.34,
+    boxColor: '#4c2156',
+    lidColor: '#5c2a68',
+    ribbonColor: '#f8d898',
+    surprise: '🍀 拆开礼盒：获得「灵蛇守护好运 Buff」· 本命灵蛇加持，新岁巳巳如意、万事胜意 ✨',
+  },
 
-  // 侧后平衡礼盒
-  { id: 'g-bl', position: [-7.0, CAKE_BASE_Y - 0.12, -2.1], size: [1.15, 0.86, 1.15], rotY: 0.65, boxColor: '#7a4888', lidColor: '#8d589c', ribbonColor: '#f6d48c' },
-  { id: 'g-br', position: [7.15, CAKE_BASE_Y - 0.12, -1.85], size: [1.18, 0.88, 1.18], rotY: -0.58, boxColor: '#eed8c0', lidColor: '#f6e4cf', ribbonColor: '#d9638e' },
+  // 侧后平衡礼盒（其中香槟白盒藏着「隐藏烟花加场」惊喜彩蛋！）
+  {
+    id: 'g-bl',
+    position: [-7.0, CAKE_BASE_Y - 0.12, -2.1],
+    size: [1.15, 0.86, 1.15],
+    rotY: 0.65,
+    boxColor: '#7a4888',
+    lidColor: '#8d589c',
+    ribbonColor: '#f6d48c',
+    surprise: '⭐ 拆开礼盒：获得「明媚如初闪耀徽章」· 愿你一直按自己的节奏自由发光 ✨',
+  },
+  {
+    id: 'g-br',
+    position: [7.15, CAKE_BASE_Y - 0.12, -1.85],
+    size: [1.18, 0.88, 1.18],
+    rotY: -0.58,
+    boxColor: '#eed8c0',
+    lidColor: '#f6e4cf',
+    ribbonColor: '#d9638e',
+    surprise: '🎆 拆出隐藏款礼盒！触发「专属星光烟花加场」· 祝你新的一岁灿烂盛放 ✨',
+    triggersFirework: true,
+  },
 ];
 
 interface WishJarSpec {
@@ -431,15 +498,146 @@ const BoboConfettiCore: React.FC<{ radius: number; phase: number; dotTex: THREE.
   );
 };
 
-/** 精致丝绒双层礼盒（带盒盖悬沿、十字丝带与立体四叶丝带蝴蝶结） */
-const VelvetGiftBox: React.FC<{ spec: GiftBoxSpec }> = ({ spec }) => {
+/** 精致丝绒可拆盲盒礼盒（点击 Q 弹跳起 + 3D 掀盖 + 喷涌香槟星光粒子 + 弹出惊喜彩蛋券） */
+const VelvetGiftBox: React.FC<{
+  spec: GiftBoxSpec;
+  haloTex: THREE.CanvasTexture;
+  dotTex: THREE.CanvasTexture;
+  onUnbox?: (surprise: string, triggerFirework?: boolean) => void;
+}> = ({ spec, haloTex, dotTex, onUnbox }) => {
   const [w, h, d] = spec.size;
   const lidH = Math.min(0.22, h * 0.26);
   const bodyH = h - lidH * 0.55;
   const ribW = Math.min(w, d) * 0.15;
 
+  const boxGroupRef = useRef<THREE.Group>(null);
+  const lidPivotRef = useRef<THREE.Group>(null);
+  const glowRef = useRef<THREE.Sprite>(null);
+  const sparkRef = useRef<THREE.Points>(null);
+
+  const openAgeRef = useRef(99); // >= 4.6 表示关闭静止态
+  const hoveredRef = useRef(false);
+  const sparkCount = 28;
+
+  const { sparkPos, sparkVel, sparkCol } = useMemo(() => {
+    const pos = new Float32Array(sparkCount * 3);
+    const vel = new Float32Array(sparkCount * 3);
+    const col = new Float32Array(sparkCount * 3);
+    const palette = [
+      new THREE.Color('#ffe09e'),
+      new THREE.Color('#ff94bc'),
+      new THREE.Color('#fff9f0'),
+    ];
+    for (let i = 0; i < sparkCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 0.65 + Math.random() * 1.35;
+      pos[i * 3] = 0;
+      pos[i * 3 + 1] = bodyH;
+      pos[i * 3 + 2] = 0;
+      vel[i * 3] = Math.cos(a) * spd;
+      vel[i * 3 + 1] = 2.0 + Math.random() * 2.3;
+      vel[i * 3 + 2] = Math.sin(a) * spd;
+      const c = palette[i % palette.length];
+      col[i * 3] = c.r;
+      col[i * 3 + 1] = c.g;
+      col[i * 3 + 2] = c.b;
+    }
+    return { sparkPos: pos, sparkVel: vel, sparkCol: col };
+  }, [bodyH]);
+
+  const handleClick = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    openAgeRef.current = 0;
+    playWishChime();
+    onUnbox?.(spec.surprise, spec.triggersFirework);
+  };
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.getElapsedTime();
+
+    if (openAgeRef.current < 5.0) {
+      openAgeRef.current += dt;
+    }
+    const age = openAgeRef.current;
+
+    // 1. 盒身 Q 弹跳跃 + 悬停微浮呼吸
+    if (boxGroupRef.current) {
+      const hop = age < 0.34 ? Math.sin((age / 0.34) * Math.PI) : 0;
+      const hoverLift = hoveredRef.current && age >= 4.5 ? 0.06 + Math.sin(t * 5) * 0.025 : 0;
+      boxGroupRef.current.position.y = spec.position[1] + hop * 0.22 + hoverLift;
+      const stretch = hop * 0.1;
+      boxGroupRef.current.scale.set(1 - stretch * 0.4, 1 + stretch, 1 - stretch * 0.4);
+    }
+
+    // 2. 盒盖围绕后沿平滑掀开（0.12s -> 0.58s 掀开，保持到 3.6s，4.35s 优雅盖回）
+    let lidOpen = 0;
+    if (age < 4.4) {
+      if (age < 0.12) {
+        lidOpen = 0;
+      } else if (age < 0.58) {
+        const p = (age - 0.12) / 0.46;
+        lidOpen = 1 - Math.pow(1 - p, 3);
+      } else if (age < 3.55) {
+        lidOpen = 1 + Math.sin((age - 0.58) * 3.2) * 0.04;
+      } else {
+        const p = (age - 3.55) / 0.85;
+        lidOpen = Math.max(0, 1 - p * p);
+      }
+    }
+
+    if (lidPivotRef.current) {
+      lidPivotRef.current.rotation.x = -lidOpen * 1.18;
+      lidPivotRef.current.position.y = h - lidH * 0.65 + lidOpen * 0.06;
+    }
+
+    // 3. 盒内温暖香槟光晕
+    if (glowRef.current) {
+      const glowOp = lidOpen > 0.05 ? Math.min(0.88, lidOpen * 0.85) : 0;
+      glowRef.current.visible = glowOp > 0.01;
+      (glowRef.current.material as THREE.SpriteMaterial).opacity = glowOp;
+      const gs = Math.max(w, d) * (1.2 + lidOpen * 0.9);
+      glowRef.current.scale.set(gs, gs, 1);
+    }
+
+    // 4. 盒口喷涌而出的星光惊喜粒子（0.15s -> 2.15s）
+    if (sparkRef.current) {
+      const spAge = age - 0.15;
+      if (spAge > 0 && spAge < 2.0) {
+        sparkRef.current.visible = true;
+        const p = spAge / 2.0;
+        const attr = sparkRef.current.geometry.attributes.position as THREE.BufferAttribute;
+        const arr = attr.array as Float32Array;
+        for (let i = 0; i < sparkCount; i++) {
+          const i3 = i * 3;
+          arr[i3] = sparkVel[i3] * spAge * (1 - p * 0.35);
+          arr[i3 + 1] = bodyH + sparkVel[i3 + 1] * spAge - 1.55 * spAge * spAge;
+          arr[i3 + 2] = sparkVel[i3 + 2] * spAge * (1 - p * 0.35);
+        }
+        attr.needsUpdate = true;
+        (sparkRef.current.material as THREE.PointsMaterial).opacity = Math.sin(p * Math.PI);
+      } else {
+        sparkRef.current.visible = false;
+      }
+    }
+  });
+
   return (
-    <group position={spec.position} rotation={[0, spec.rotY, 0]}>
+    <group
+      ref={boxGroupRef}
+      position={spec.position}
+      rotation={[0, spec.rotY, 0]}
+      onClick={handleClick}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        hoveredRef.current = true;
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        hoveredRef.current = false;
+        document.body.style.cursor = 'auto';
+      }}
+    >
       {/* 礼盒主体（绒面微光泽质感） */}
       <mesh position={[0, bodyH / 2, 0]}>
         <boxGeometry args={[w, bodyH, d]} />
@@ -453,22 +651,9 @@ const VelvetGiftBox: React.FC<{ spec: GiftBoxSpec }> = ({ spec }) => {
         />
       </mesh>
 
-      {/* 略微外扩的精致盒盖 */}
-      <mesh position={[0, h - lidH / 2, 0]}>
-        <boxGeometry args={[w + 0.06, lidH, d + 0.06]} />
-        <meshPhysicalMaterial
-          color={spec.lidColor}
-          roughness={0.56}
-          metalness={0.05}
-          sheen={0.9}
-          sheenColor="#ffecf2"
-          envMapIntensity={0.95}
-        />
-      </mesh>
-
-      {/* 十字香槟缎面丝带（X 方向与 Z 方向） */}
-      <mesh position={[0, h / 2 + 0.005, 0]}>
-        <boxGeometry args={[ribW, h + 0.025, d + 0.085]} />
+      {/* 盒身十字香槟缎面丝带 */}
+      <mesh position={[0, bodyH / 2, 0]}>
+        <boxGeometry args={[ribW, bodyH + 0.01, d + 0.03]} />
         <meshPhysicalMaterial
           color={spec.ribbonColor}
           roughness={0.22}
@@ -477,8 +662,8 @@ const VelvetGiftBox: React.FC<{ spec: GiftBoxSpec }> = ({ spec }) => {
           envMapIntensity={1.6}
         />
       </mesh>
-      <mesh position={[0, h / 2 + 0.005, 0]}>
-        <boxGeometry args={[w + 0.085, h + 0.025, ribW]} />
+      <mesh position={[0, bodyH / 2, 0]}>
+        <boxGeometry args={[w + 0.03, bodyH + 0.01, ribW]} />
         <meshPhysicalMaterial
           color={spec.ribbonColor}
           roughness={0.22}
@@ -488,30 +673,101 @@ const VelvetGiftBox: React.FC<{ spec: GiftBoxSpec }> = ({ spec }) => {
         />
       </mesh>
 
-      {/* 盒顶立体四叶丝带蝴蝶结 */}
-      <group position={[0, h + 0.06, 0]}>
-        {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((ang, k) => (
-          <mesh
-            key={k}
-            position={[Math.cos(ang) * ribW * 0.85, ribW * 0.32, Math.sin(ang) * ribW * 0.85]}
-            rotation={[Math.sin(ang) * 0.35, -ang, -Math.cos(ang) * 0.35]}
-            scale={[ribW * 0.95, ribW * 0.56, ribW * 0.44]}
-          >
-            <torusGeometry args={[0.72, 0.34, 8, 16]} />
+      {/* 盒内暖金光芒（掀盖时亮起） */}
+      <sprite ref={glowRef} position={[0, bodyH + 0.08, 0]} visible={false}>
+        <spriteMaterial
+          map={haloTex}
+          color={spec.triggersFirework ? '#ff9cc4' : '#ffd894'}
+          transparent
+          opacity={0}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+
+      {/* 掀盖喷涌的星光惊喜粒子 */}
+      <points ref={sparkRef} visible={false} frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[sparkPos, 3]} />
+          <bufferAttribute attach="attributes-color" args={[sparkCol, 3]} />
+        </bufferGeometry>
+        <pointsMaterial
+          map={dotTex}
+          size={0.22}
+          vertexColors
+          transparent
+          opacity={0}
+          sizeAttenuation
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          toneMapped={false}
+        />
+      </points>
+
+      {/* 可翻转掀开的盒盖组（以后上沿为旋转轴，连同盖顶丝带与四叶蝴蝶结一起自然翻开） */}
+      <group ref={lidPivotRef} position={[0, h - lidH * 0.65, -d / 2]}>
+        <group position={[0, lidH * 0.15, d / 2]}>
+          {/* 略微外扩的精致盒盖 */}
+          <mesh>
+            <boxGeometry args={[w + 0.06, lidH, d + 0.06]} />
+            <meshPhysicalMaterial
+              color={spec.lidColor}
+              roughness={0.56}
+              metalness={0.05}
+              sheen={0.9}
+              sheenColor="#ffecf2"
+              envMapIntensity={0.95}
+            />
+          </mesh>
+
+          {/* 盒盖十字丝带 */}
+          <mesh position={[0, 0.005, 0]}>
+            <boxGeometry args={[ribW, lidH + 0.02, d + 0.085]} />
             <meshPhysicalMaterial
               color={spec.ribbonColor}
               roughness={0.22}
-              metalness={0.72}
-              clearcoat={0.6}
-              envMapIntensity={1.7}
+              metalness={0.68}
+              clearcoat={0.5}
+              envMapIntensity={1.6}
             />
           </mesh>
-        ))}
-        {/* 蝴蝶结中心结 */}
-        <mesh position={[0, ribW * 0.25, 0]}>
-          <sphereGeometry args={[ribW * 0.48, 12, 12]} />
-          <meshPhysicalMaterial color={spec.ribbonColor} roughness={0.18} metalness={0.78} clearcoat={0.7} />
-        </mesh>
+          <mesh position={[0, 0.005, 0]}>
+            <boxGeometry args={[w + 0.085, lidH + 0.02, ribW]} />
+            <meshPhysicalMaterial
+              color={spec.ribbonColor}
+              roughness={0.22}
+              metalness={0.68}
+              clearcoat={0.5}
+              envMapIntensity={1.6}
+            />
+          </mesh>
+
+          {/* 盒顶立体四叶丝带蝴蝶结 */}
+          <group position={[0, lidH / 2 + 0.055, 0]}>
+            {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((ang, k) => (
+              <mesh
+                key={k}
+                position={[Math.cos(ang) * ribW * 0.85, ribW * 0.32, Math.sin(ang) * ribW * 0.85]}
+                rotation={[Math.sin(ang) * 0.35, -ang, -Math.cos(ang) * 0.35]}
+                scale={[ribW * 0.95, ribW * 0.56, ribW * 0.44]}
+              >
+                <torusGeometry args={[0.72, 0.34, 8, 16]} />
+                <meshPhysicalMaterial
+                  color={spec.ribbonColor}
+                  roughness={0.22}
+                  metalness={0.72}
+                  clearcoat={0.6}
+                  envMapIntensity={1.7}
+                />
+              </mesh>
+            ))}
+            <mesh position={[0, ribW * 0.25, 0]}>
+              <sphereGeometry args={[ribW * 0.48, 12, 12]} />
+              <meshPhysicalMaterial color={spec.ribbonColor} roughness={0.18} metalness={0.78} clearcoat={0.7} />
+            </mesh>
+          </group>
+        </group>
       </group>
     </group>
   );
@@ -1007,7 +1263,7 @@ const MeteorsAndButterflies: React.FC<{
  * - 3. 底座星尘托盘周边的精致丝绒礼盒群 + 萤火许愿玻璃瓶
  * - 4. 偶发许愿流星 + 绕蛋糕飞舞的星光小蝴蝶
  */
-const PartyDecor: React.FC<Props> = ({ mode, audioData, lite = false }) => {
+const PartyDecor: React.FC<Props> = ({ mode, audioData, lite = false, onGiftBoxTap }) => {
   const balloonRefs = useRef<(THREE.Group | null)[]>([]);
   const platterGroupRef = useRef<THREE.Group>(null);
   const burstIdRef = useRef(1);
@@ -1264,7 +1520,7 @@ const PartyDecor: React.FC<Props> = ({ mode, audioData, lite = false }) => {
                   </sprite>
                 </>
               ) : (
-                /* 定制印花珠光气球（Happy Birthday / 星月星轨 / 蛇年吉纹 / 波点爱心） */
+                /* 定制印花珠光气球（Happy Birthday / 星月星轨 / 属蛇吉纹 / 波点爱心） */
                 <mesh
                   geometry={balloonGeo}
                   rotation={[0, -Math.PI / 2 + (b.faceYaw ?? 0), 0]}
@@ -1326,10 +1582,16 @@ const PartyDecor: React.FC<Props> = ({ mode, audioData, lite = false }) => {
       {/* 2. 后景微垂暖光灯串弧线 + 电影感柔焦光斑 Bokeh */}
       <FairyLightsAndBokeh audioData={audioData} haloTex={haloTex} dotTex={dotTex} lite={lite} />
 
-      {/* 3. 底座星尘托盘周边：精致丝绒礼盒 + 萤火许愿玻璃瓶 */}
+      {/* 3. 底座星尘托盘周边：可拆盲盒丝绒礼盒 + 萤火许愿玻璃瓶 */}
       <group ref={platterGroupRef}>
         {GIFT_BOXES.map((box) => (
-          <VelvetGiftBox key={box.id} spec={box} />
+          <VelvetGiftBox
+            key={box.id}
+            spec={box}
+            haloTex={haloTex}
+            dotTex={dotTex}
+            onUnbox={onGiftBoxTap}
+          />
         ))}
         {WISH_JARS.map((jar) => (
           <FireflyWishJar key={jar.id} spec={jar} jarGeo={jarGeo} haloTex={haloTex} dotTex={dotTex} />

@@ -407,7 +407,7 @@ export const LetterCardModal: React.FC<LetterModalProps> = ({
                 style={{ background: 'rgba(255,122,162,0.16)', color: '#ffb8cc', border: '1px solid rgba(255,122,162,0.35)' }}
               >
                 <Heart size={11} />
-                <span>{gift.age ? `HAPPY ${formatOrdinalAge(gift.age).toUpperCase()} BIRTHDAY` : 'YEAR OF THE SNAKE · HAPPY BIRTHDAY'}</span>
+                <span>{gift.age ? `HAPPY ${formatOrdinalAge(gift.age).toUpperCase()} BIRTHDAY` : 'ZODIAC SNAKE · HAPPY BIRTHDAY'}</span>
               </div>
               <h3 className="font-display italic text-2xl" style={{ color: '#fff3e2' }}>
                 {gift.name ? `致 ${gift.name}：` : '祝你生日快乐：'}

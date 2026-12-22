@@ -34,6 +34,7 @@ interface Props {
   onToggleCandles: () => void;
   onSelectWish: (wish: WishItem) => void;
   onCuteSnakeTap?: (blessing: string) => void;
+  onGiftBoxTap?: (surprise: string, triggerFirework?: boolean) => void;
 }
 
 const SKY_VERTEX_SHADER = /* glsl */ `
@@ -225,7 +226,12 @@ const Experience: React.FC<Props> = (props) => {
         </group>
 
         <Ground lite={lite} />
-        <PartyDecor mode={props.mode} audioData={props.audioData} lite={lite} />
+        <PartyDecor
+          mode={props.mode}
+          audioData={props.audioData}
+          lite={lite}
+          onGiftBoxTap={props.onGiftBoxTap}
+        />
         <ConfettiFall count={lite ? 320 : 900} />
         <Fireworks trigger={fireworkTrigger} lite={lite} />
         <WishStars wishes={wishes} onSelectWish={onSelectWish} />

@@ -229,7 +229,7 @@ const UIOverlay: React.FC<Props> = ({
             <div className="flex items-center gap-2.5 mb-1">
               <SnakeStarCrest size={22} color={gold} />
               <span className="text-[11px] tracking-[0.34em] font-semibold" style={{ color: 'rgba(255,216,155,0.8)' }}>
-                YEAR OF THE SNAKE · MAKE A WISH
+                ZODIAC SNAKE · MAKE A WISH
               </span>
             </div>
             <h1 className="font-display italic text-3xl sm:text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-rose-300 tracking-tight drop-shadow-lg">
@@ -237,7 +237,7 @@ const UIOverlay: React.FC<Props> = ({
             </h1>
             <p className="text-xs md:text-sm mt-2 tracking-[0.24em]" style={{ color: 'rgba(255,235,225,0.68)' }}>
               {giftConfig?.name
-                ? `给 ${giftConfig.name} 的蛇年专属生日蛋糕 · 灵蛇衔星，巳巳如意`
+                ? `给 ${giftConfig.name} 的专属生日蛋糕 · 灵蛇衔星，巳巳如意`
                 : '灵蛇衔星 · 璀璨生日蛋糕 · 愿你巳巳如意'}
             </p>
 
@@ -1043,7 +1043,7 @@ const UIOverlay: React.FC<Props> = ({
           className="px-5 py-1.5 rounded-full backdrop-blur-md text-[11px] tracking-[0.2em] border pointer-events-none text-center"
           style={{ background: 'rgba(20,12,32,0.52)', borderColor: 'rgba(255,255,255,0.1)', color: 'rgba(255,240,232,0.48)' }}
         >
-          拖动旋转 · 滚轮缩放 · 吹气/点击蜡烛许愿 · 点一点小萌蛇 · 戳一戳气球{handTrackingEnabled ? ' · 比耶手势吹蜡烛' : ''}
+          拖动旋转 · 滚轮缩放 · 吹气/点击蜡烛许愿 · 逗一逗小萌蛇 · 戳气球 / 拆礼盒{handTrackingEnabled ? ' · 比耶手势吹蜡烛' : ''}
         </div>
       </div>
     </div>

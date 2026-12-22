@@ -541,7 +541,7 @@ export function getBalloonPatternTexture(kind: BalloonPatternKind, baseColor: st
         }
       }
     } else if (kind === 'snakeLucky') {
-      // 蛇年限定烫金星辰小蛇纹样
+      // 属蛇生肖限定烫金星辰小蛇纹样
       for (const cx of [w * 0.25, w * 0.75]) {
         ctx.save();
         ctx.strokeStyle = '#fff5dc';

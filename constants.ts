@@ -45,7 +45,7 @@ export const COLOR_PALETTE = {
   bg: '#0c0814'         // 丝绒暗夜紫蓝
 };
 
-// 生成默认蛇年烫金「幸运签 · 生日祝福卡」Data URI（纯前端 UTF-8 SVG，不依赖外网）
+// 生成默认属蛇生肖烫金「幸运签 · 生日祝福卡」Data URI（纯前端 UTF-8 SVG，不依赖外网）
 interface LuckyCharmSpec {
   no: string;
   title: string;
@@ -92,7 +92,7 @@ const generateLuckyCharmCard = (spec: LuckyCharmSpec) => {
     <path d="M 482 460 L 485 468 L 493 471 L 485 474 L 482 482 L 479 474 L 471 471 L 479 468 Z"/>
   </g>
   <!-- 顶部英文徽标 -->
-  <text x="260" y="64" font-family="Georgia, 'Times New Roman', serif" font-size="12" fill="${gold}" letter-spacing="5" opacity="0.78" text-anchor="middle">YEAR OF THE SNAKE</text>
+  <text x="260" y="64" font-family="Georgia, 'Times New Roman', serif" font-size="12" fill="${gold}" letter-spacing="5" opacity="0.78" text-anchor="middle">ZODIAC SNAKE</text>
   <!-- 中央烫金星轨圆环 + 专属徽章 -->
   <circle cx="260" cy="186" r="76" fill="none" stroke="url(#foil)" stroke-width="1.3" stroke-dasharray="3 6" opacity="0.62"/>
   <circle cx="260" cy="186" r="64" fill="none" stroke="${accent}" stroke-width="0.9" opacity="0.38"/>
@@ -107,7 +107,7 @@ const generateLuckyCharmCard = (spec: LuckyCharmSpec) => {
   <text x="260" y="394" font-family="'Noto Serif SC', 'Songti SC', 'SimSun', serif" font-size="18" fill="#fff3e6" opacity="0.9" letter-spacing="3" text-anchor="middle">${line1}</text>
   <text x="260" y="424" font-family="'Noto Serif SC', 'Songti SC', 'SimSun', serif" font-size="18" fill="#ffe0ea" opacity="0.82" letter-spacing="3" text-anchor="middle">${line2}</text>
   <!-- 底部签号 -->
-  <text x="260" y="464" font-family="Georgia, 'Noto Serif SC', serif" font-size="12" fill="${gold}" letter-spacing="4" opacity="0.72" text-anchor="middle">· 蛇年幸运签 ${no} ·</text>
+  <text x="260" y="464" font-family="Georgia, 'Noto Serif SC', serif" font-size="12" fill="${gold}" letter-spacing="4" opacity="0.72" text-anchor="middle">· 灵蛇幸运签 ${no} ·</text>
 </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 };
@@ -189,7 +189,7 @@ const LUCKY_CHARMS: LuckyCharmSpec[] = [
 
 export const GALLERY_IMAGES = LUCKY_CHARMS.map(generateLuckyCharmCard);
 
-/** 供「星光流星弹幕」与默认祝福共享的蛇年生日诗意签文 */
+/** 供「星光流星弹幕」与默认祝福共享的属蛇生日诗意签文 */
 export const LUCKY_BLESSING_LINES = LUCKY_CHARMS.map((c) => ({
   title: c.title,
   body: `${c.line1}，${c.line2}`,

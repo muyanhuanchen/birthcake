@@ -214,6 +214,17 @@ const App: React.FC = () => {
     wishTimerRef.current = window.setTimeout(() => setWishBannerVisible(false), 3600);
   }, []);
 
+  // 点击底座任意一只丝绒礼盒：掀盖拆盲盒惊喜（隐藏款礼盒同步加放一场 3D 烟花）
+  const handleGiftBoxTap = useCallback((surprise: string, triggerFirework?: boolean) => {
+    setBannerText(surprise);
+    setWishBannerVisible(true);
+    if (triggerFirework) {
+      setFireworkTrigger((t) => t + 1);
+    }
+    if (wishTimerRef.current) window.clearTimeout(wishTimerRef.current);
+    wishTimerRef.current = window.setTimeout(() => setWishBannerVisible(false), 4400);
+  }, []);
+
   const handleDeleteWish = useCallback((id: string) => {
     setWishes((prev) => {
       const next = prev.filter((w) => w.id !== id);
@@ -623,6 +634,7 @@ const App: React.FC = () => {
           onToggleCandles={handleToggleCandles}
           onSelectWish={setSelectedWish}
           onCuteSnakeTap={handleCuteSnakeTap}
+          onGiftBoxTap={handleGiftBoxTap}
         />
       </Suspense>
 
