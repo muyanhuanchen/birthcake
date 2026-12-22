@@ -85,7 +85,7 @@ const CUTE_SNAKES: CuteSnakeSpec[] = [
     accentColor: '#ff9ebb',
     accessory: 'starClip',
     phase: 4.1,
-    blessing: '⭐ 星星小萌蛇眨眼：戴上幸运星发卡，考试、抽卡、抢票统统欧气爆棚 ✨',
+    blessing: '⭐ 星星小萌蛇眨眼：戴上幸运星发卡，出门一路绿灯、办事顺风顺水，所遇皆温柔惊喜 ✨',
   },
   {
     id: 'strawberry',
